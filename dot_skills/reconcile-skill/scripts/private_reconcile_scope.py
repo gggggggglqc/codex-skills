@@ -10,6 +10,29 @@ def group_warehouse(alias):
     )
 
 
+def factory_business(warehouse, owner):
+    """FMS 工厂业务口径：订单仓绑定工厂且(仓用途=5或货主为耗材)，或仓库为生产委外仓。"""
+    return f"""
+        (
+            EXISTS (
+                SELECT 1 FROM oms_product.produce_factory_warehouse pfw
+                JOIN oms_product.warehouse pw ON pw.warehouse_code = pfw.warehouse_code
+                WHERE pfw.warehouse_code = {warehouse}
+                AND (
+                    pw.warehouse_use_type = 5
+                    OR (pw.warehouse_use_type <> 5 AND {owner} IN (
+                        SELECT fo.code FROM oms_business.owner fo WHERE fo.name = '耗材'
+                    ))
+                )
+            )
+            OR {warehouse} IN (
+                SELECT fw.warehouse_code FROM oms_product.warehouse fw
+                WHERE fw.warehouse_name LIKE '%%生产委外仓%%'
+            )
+        )
+    """
+
+
 def group_transfer(stock, allocation):
     """跨境调拨沿单据路线统一排除，其他单据继续按其本身仓库判定。"""
     return f"""

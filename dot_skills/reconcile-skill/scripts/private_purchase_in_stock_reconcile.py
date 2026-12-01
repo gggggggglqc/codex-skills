@@ -23,7 +23,7 @@ from decimal import Decimal
 from typing import Dict, Iterable, List, Sequence, Tuple
 
 from fms_source_reconcile import close_fms_dataset, get_fms_dataset, run_reconciliation
-from reconcile_scope import group_warehouse
+from reconcile_scope import factory_business, group_warehouse
 
 try:
     import pymysql
@@ -132,7 +132,7 @@ def fetch_iom_summary(
         "LEFT JOIN oms_product.warehouse w ON o.warehouse_code = w.warehouse_code "
         "WHERE o.billing_time BETWEEN %s AND %s "
         "AND ((o.in_out_type = '1' AND o.order_type = '5') "
-        "  OR (o.in_out_type = '1' AND o.order_type = '1' AND o.reason IN ('2','6','9')) "
+        f"  OR (o.in_out_type = '1' AND o.order_type = '1' AND (o.reason IN ('2','9') OR (o.reason = '6' AND NOT {factory_business('o.warehouse_code', 'o.owner_code')}))) "
         "  OR (o.in_out_type = '2' AND o.order_type = '1' AND o.reason = '13') "
         "  OR (o.in_out_type = '2' AND o.order_type = '6')) "
         "AND (w.warehouse_use_type IS NULL OR w.warehouse_use_type <> 2 OR o.warehouse_code IN ('WH0882','WH0388','WH0390','WH0237','WH0494','WH0979')) "
@@ -211,7 +211,7 @@ def fetch_iom_detail(
         "LEFT JOIN oms_product.warehouse w ON o.warehouse_code = w.warehouse_code "
         "WHERE o.billing_time BETWEEN %s AND %s "
         "AND ((o.in_out_type = '1' AND o.order_type = '5') "
-        "  OR (o.in_out_type = '1' AND o.order_type = '1' AND o.reason IN ('2','6','9')) "
+        f"  OR (o.in_out_type = '1' AND o.order_type = '1' AND (o.reason IN ('2','9') OR (o.reason = '6' AND NOT {factory_business('o.warehouse_code', 'o.owner_code')}))) "
         "  OR (o.in_out_type = '2' AND o.order_type = '1' AND o.reason = '13') "
         "  OR (o.in_out_type = '2' AND o.order_type = '6')) "
         "AND (w.warehouse_use_type IS NULL OR w.warehouse_use_type <> 2 OR o.warehouse_code IN ('WH0882','WH0388','WH0390','WH0237','WH0494','WH0979')) "
@@ -247,22 +247,38 @@ def fetch_iom_order_meta(conn, order_codes: Sequence[str]) -> Dict[str, Dict[str
                 "o.in_out_type, "
                 "o.order_type, "
                 "o.reason, "
+                "o.owner_code, "
                 "o.warehouse_code, "
                 "o.billing_time, "
-                "COALESCE(w.warehouse_use_type, '') AS warehouse_use_type "
+                "COALESCE(w.warehouse_use_type, '') AS warehouse_use_type, "
+                "COALESCE(w.warehouse_name, '') AS warehouse_name, "
+                "CASE WHEN EXISTS ("
+                "  SELECT 1 FROM oms_product.produce_factory_warehouse pfw"
+                "  WHERE pfw.warehouse_code = o.warehouse_code"
+                ") THEN 1 ELSE 0 END AS factory_bound, "
+                "CASE WHEN o.owner_code IN ("
+                "  SELECT fo.code FROM oms_business.owner fo WHERE fo.name = '耗材'"
+                ") THEN 1 ELSE 0 END AS consumable_owner "
                 "FROM erp_iom.stock_order o "
                 "LEFT JOIN oms_product.warehouse w ON o.warehouse_code = w.warehouse_code "
                 f"WHERE o.stock_order_code IN ({placeholders})"
             )
             cursor.execute(sql, list(batch))
             for row in cursor.fetchall():
+                use_type = str(row["warehouse_use_type"] or "")
+                is_factory = (
+                    (row["factory_bound"] == 1 and (use_type == "5" or row["consumable_owner"] == 1))
+                    or "生产委外仓" in str(row["warehouse_name"] or "")
+                )
                 result[str(row["stock_order_code"])] = {
                     "in_out_type": str(row["in_out_type"] if row["in_out_type"] is not None else ""),
                     "order_type": str(row["order_type"] if row["order_type"] is not None else ""),
                     "reason": str(row["reason"] if row["reason"] is not None else ""),
+                    "owner_code": str(row["owner_code"] or ""),
                     "warehouse_code": str(row["warehouse_code"] or ""),
                     "billing_time": str(row["billing_time"] or ""),
-                    "warehouse_use_type": str(row["warehouse_use_type"] or ""),
+                    "warehouse_use_type": use_type,
+                    "is_factory": is_factory,
                 }
     return result
 
@@ -296,11 +312,14 @@ def describe_purchase_failure(
 
         matched_type = (
             (in_out_type == "1" and order_type == "5")
-            or (in_out_type == "1" and order_type == "1" and reason in {"2", "6", "9"})
+            or (in_out_type == "1" and order_type == "1" and reason in {"2", "9"})
+            or (in_out_type == "1" and order_type == "1" and reason == "6" and not meta.get("is_factory"))
             or (in_out_type == "2" and order_type == "1" and reason == "13")
             or (in_out_type == "2" and order_type == "6")
         )
-        if not matched_type:
+        if in_out_type == "1" and order_type == "1" and reason == "6" and meta.get("is_factory"):
+            reasons.append("order_type=1, reason=6 且仓库为工厂业务，归其他入库核对")
+        elif not matched_type:
             reasons.append(f"in_out_type={in_out_type}, order_type={order_type}, reason={reason} 未命中采购核对范围")
 
         if reasons:

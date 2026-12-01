@@ -42,10 +42,15 @@ class IomGroupScopeTest(unittest.TestCase):
         self.addCleanup(db.close)
         db.execute("ATTACH ':memory:' AS erp_iom")
         db.execute("ATTACH ':memory:' AS oms_product")
+        db.execute("ATTACH ':memory:' AS oms_business")
         db.executescript("""
         CREATE TABLE oms_product.warehouse (
             warehouse_code TEXT, warehouse_name TEXT, warehouse_use_type INT, accounting_organization INT
         );
+        CREATE TABLE oms_product.produce_factory_warehouse (
+            warehouse_code TEXT, factory_code TEXT
+        );
+        CREATE TABLE oms_business.owner (code TEXT, name TEXT);
         INSERT INTO oms_product.warehouse VALUES
             ('WH0979','佳仓',2,1),('FBA','跨境仓',4,3),('TRANSIT','货代中转仓',4,1),
             ('OVERSEA','海外仓',8,0);
@@ -58,21 +63,21 @@ class IomGroupScopeTest(unittest.TestCase):
             ('ROUTE-OUT','WH0979','OVERSEA','',0);
         CREATE TABLE erp_iom.stock_order (
             stock_order_code TEXT, warehouse_code TEXT, billing_time TEXT, in_out_type INT,
-            order_type INT, reason INT, source_order_id TEXT
+            order_type INT, reason INT, source_order_id TEXT, owner_code TEXT
         );
         CREATE TABLE erp_iom.stock_order_detail (
             stock_order_code TEXT, goods_code TEXT, actual_num INT, defective_actual_num INT,
             arrive_num INT, arrive_defective_num INT
         );
         INSERT INTO erp_iom.stock_order VALUES
-            ('PRK-D','WH0979','2026-11-05 10:00:00',1,5,0,NULL),
-            ('PRK-X','FBA','2026-11-05 10:00:00',1,5,0,NULL),
-            ('R-D','WH0979','2026-11-05 10:00:00',1,1,0,NULL),
-            ('R-X','FBA','2026-11-05 10:00:00',1,1,0,NULL),
-            ('R-T','WH0979','2026-11-05 10:00:00',1,2,0,'ROUTE-IN'),
-            ('C-D','WH0979','2026-11-05 10:00:00',2,1,0,NULL),
-            ('C-X','FBA','2026-11-05 10:00:00',2,1,0,NULL),
-            ('C-T','WH0979','2026-11-05 10:00:00',2,16,0,'ROUTE-OUT');
+            ('PRK-D','WH0979','2026-11-05 10:00:00',1,5,0,NULL,'OW0001'),
+            ('PRK-X','FBA','2026-11-05 10:00:00',1,5,0,NULL,'OW0001'),
+            ('R-D','WH0979','2026-11-05 10:00:00',1,1,0,NULL,'OW0001'),
+            ('R-X','FBA','2026-11-05 10:00:00',1,1,0,NULL,'OW0001'),
+            ('R-T','WH0979','2026-11-05 10:00:00',1,2,0,'ROUTE-IN','OW0001'),
+            ('C-D','WH0979','2026-11-05 10:00:00',2,1,0,NULL,'OW0001'),
+            ('C-X','FBA','2026-11-05 10:00:00',2,1,0,NULL,'OW0001'),
+            ('C-T','WH0979','2026-11-05 10:00:00',2,16,0,'ROUTE-OUT','OW0001');
         INSERT INTO erp_iom.stock_order_detail
             SELECT stock_order_code,'SKU',3,0,3,0 FROM erp_iom.stock_order;
         CREATE TABLE erp_iom.delivery_order (
