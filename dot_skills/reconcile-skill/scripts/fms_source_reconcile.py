@@ -278,7 +278,7 @@ def source_queries(conn, module, kind):
                     if field in main_cols
                 ]
                 warehouse = f"COALESCE({', '.join(warehouse_fields)}, '')"
-                refund_groups = "6, 602" if source == "factory" else "6, 202"
+                refund_groups = "6, 602" if source == "factory" else "6, 202, 252"
                 quantity = f"CASE WHEN r.psi_group_type IN ({refund_groups}) THEN d.refund_num ELSE d.num END"
                 # 采购特殊出库可能不属于采退分组，用真实出库单号辅助确定方向。
                 direction = f"CASE WHEN r.psi_group_type IN ({refund_groups}) OR {code} LIKE 'PCK%%' OR {code} LIKE 'CK%%' THEN 'out' ELSE 'in' END"
