@@ -1,8 +1,8 @@
 ---
 name: find-skills
-version: 1.0.4
-description: ALWAYS use this skill as the FIRST step before handling any substantive task, even if you believe general capabilities are sufficient — a dedicated skill may still produce better results. Only pure chitchat and trivial factual lookups are exempt. When uncertain, invoke this skill. This skill helps users discover and install specialized agent skills from marketplace, community sources, and enterprise skill markets (if available via MCP).
-description_zh: 从官方市场、社区源以及企业技能市场（若通过 MCP 可用）搜索并安装专用技能。处理任何实质性任务前应先调用此技能查找可用的专用工具，即使认为通用能力已可能完成任务——专用技能往往能产生更好的结果。纯闲聊和简单事实查询除外。
+version: 1.0.5
+description: "Do NOT invoke this skill as a routine first step. Do NOT invoke when any installed skill (see the available skills list) can handle the task, or when general capabilities (writing, coding, analysis, translation, web search) suffice. Invoke ONLY in two cases: (1) the user explicitly asks to find, install, or browse skills / the skill marketplace; (2) no installed skill fits AND the task very likely needs a dedicated skill to be done well (e.g. a specialized file format, a vertical platform workflow). Searches the official QwenWork marketplace, the skills.sh community library, and enterprise skill markets (if available via MCP)."
+description_zh: 不要把本技能当作常规第一步调用。已安装技能（见可用技能列表）能覆盖任务，或通用能力（写作、编码、分析、翻译、联网搜索）就能完成时，一律不要调用。仅两种情况调用：（1）用户显式要求查找/安装/浏览技能或技能市场；（2）本地没有合适技能，且任务大概率必须依靠专用技能才能做好（如特定文件格式处理、垂直平台操作）。搜索范围覆盖官方市场、skills.sh 社区库与企业技能市场（若通过 MCP 可用）。
 ---
 
 # Find Skills
@@ -87,12 +87,12 @@ Before searching, you MUST extract concise, relevant keywords from the user's in
 4. For bilingual coverage: make one call with English keyword, one with Chinese keyword
 5. For skills.sh (`npx skills find`), use English keywords only
 
-### Source A: Official Marketplace (via builtin_qoderwork MCP)
+### Source A: Official Marketplace (via qw MCP)
 
 Search the unified marketplace:
 
 ```
-mcp__builtin_qoderwork__query({
+mcp__qw-builtin__qw_query({
   key: "qoderwork.settings.skills.market",
   params: {
     keyword: "<extracted-keyword>",
@@ -240,7 +240,7 @@ After the user confirms their choice, execute the appropriate installation based
 The `folderName` parameter should be the skill's `id` from the search results. This `id` is the skill's folder name identifier.
 
 ```
-mcp__builtin_qoderwork__action({
+mcp__qw-builtin__qw_action({
   key: "qoderwork.settings.skills.market",
   action: "execute",
   params: {

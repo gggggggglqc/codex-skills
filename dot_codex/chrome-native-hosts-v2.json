@@ -4,10 +4,10 @@
     {
       "schemaVersion": 2,
       "appServerProtocolVersion": 2,
-      "appVersion": "26.1103.60933",
+      "appVersion": "26.1106.51428",
       "channel": "prod",
-      "cliVersion": "26.1103.60933",
-      "entryId": "codex-runtime-5213456883366b29308b01629527f26e",
+      "cliVersion": "26.1106.51428",
+      "entryId": "codex-runtime-b17949d9689914050e0b3b55c61ddd8f",
       "extensionBuildChannels": [
         "prod"
       ],
@@ -20,7 +20,7 @@
         "com.openai.codexextension"
       ],
       "nativeHostProtocolVersion": 2,
-      "nativeHostVersion": "26.1103.60933",
+      "nativeHostVersion": "26.1106.51428",
       "paths": {
         "browserClientPath": "/Users/liuqingchen/.codex/plugins/cache/openai-bundled/chrome/latest/scripts/browser-client.mjs",
         "browserServicePath": "/Users/liuqingchen/.codex/plugins/cache/openai-bundled/chrome/latest/scripts/browser-service.mjs",
@@ -35,13 +35,13 @@
         "resourcesPath": "/Applications/ChatGPT.app/Contents/Resources"
       },
       "presence": {
-        "lastSeenAt": "2026-11-09T00:58:36.902Z",
-        "pid": 37655,
-        "startedAt": "2026-11-09T00:58:36.902Z"
+        "lastSeenAt": "2026-11-12T05:31:57.335Z",
+        "pid": 57786,
+        "startedAt": "2026-11-12T05:31:57.335Z"
       },
       "proxyHost": "127.0.0.1",
       "proxyPort": 0,
-      "updatedAt": "2026-11-09T00:58:36.902Z"
+      "updatedAt": "2026-11-12T05:31:57.335Z"
     }
   ]
 }

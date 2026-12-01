@@ -1,0 +1,10 @@
+{
+  "repository": "https://github.com/mattpocock/skills",
+  "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
+  "upstream_path": "skills/engineering/wayfinder",
+  "local_name": "mattpocock-wayfinder",
+  "adaptations": [
+    "Local name uses mattpocock- prefix",
+    "Known skill calls use local Codex names; workflow instructions preserved"
+  ]
+}
