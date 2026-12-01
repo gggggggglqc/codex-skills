@@ -21,6 +21,7 @@ from decimal import Decimal
 from typing import Dict, Iterable, List, Sequence, Tuple
 
 from fms_source_reconcile import close_fms_dataset, get_fms_dataset, run_reconciliation
+from reconcile_scope import group_transfer, group_warehouse
 
 try:
     import pymysql
@@ -174,6 +175,8 @@ def fetch_right_summary(
         "AND bb.in_out_type = '2' "
         "AND (cc.allot_type IS NULL OR cc.allot_type <> 1) "
         "AND (w.warehouse_use_type IS NULL OR w.warehouse_use_type <> 2 OR bb.warehouse_code IN ('WH0882','WH0388','WH0390','WH0237','WH0494','WH0979')) "
+        f"AND ({group_warehouse('w')}) "
+        f"AND ({group_transfer('bb', 'cc')}) "
         "AND NOT (bb.order_type = '1' AND bb.reason = '13') "
     ).format(order_types=order_placeholders)
 
@@ -256,6 +259,8 @@ def fetch_right_detail(
         "AND bb.in_out_type = '2' "
         "AND (cc.allot_type IS NULL OR cc.allot_type <> 1) "
         "AND (w.warehouse_use_type IS NULL OR w.warehouse_use_type <> 2 OR bb.warehouse_code IN ('WH0882','WH0388','WH0390','WH0237','WH0494','WH0979')) "
+        f"AND ({group_warehouse('w')}) "
+        f"AND ({group_transfer('bb', 'cc')}) "
         "AND NOT (bb.order_type = '1' AND bb.reason = '13') "
     ).format(order_types=order_placeholders)
 

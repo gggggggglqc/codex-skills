@@ -17,6 +17,8 @@ from pathlib import Path
 
 from pymysql.cursors import SSDictCursor
 
+from reconcile_scope import exclude_other_fms_transfer, excluded_gbsa, group_warehouse
+
 
 ZERO = Decimal("0")
 WHITELIST = ("WH0882", "WH0388", "WH0390", "WH0237", "WH0494", "WH0979")
@@ -260,6 +262,7 @@ def source_queries(conn, module, kind):
                 # 两个来源都使用相同的代发仓白名单条件。
                 filters.append("(w.warehouse_use_type IS NULL OR w.warehouse_use_type <> 2 OR " + warehouse + " IN (" + ", ".join(["%s"] * len(WHITELIST)) + "))")
                 params.extend(WHITELIST)
+                filters.append(f"NOT ({excluded_gbsa(alias)})")
             date_only = True
         else:
             alias = "r"
@@ -269,7 +272,12 @@ def source_queries(conn, module, kind):
             code = "r.stock_order_code" if kind == "purchase" and source == "factory" else "r.business_no" if kind == "purchase" else "r.business_code"
             goods = "d.goods_code" if kind == "purchase" else "d.code" if source == "factory" else "d.sku_code"
             if kind == "purchase":
-                warehouse = "r.warehouse_code"
+                warehouse_fields = [
+                    f"NULLIF(r.{field}, '')"
+                    for field in ("in_warehouse_code", "out_warehouse_code", "warehouse_code")
+                    if field in main_cols
+                ]
+                warehouse = f"COALESCE({', '.join(warehouse_fields)}, '')"
                 refund_groups = "6, 602" if source == "factory" else "6, 202"
                 quantity = f"CASE WHEN r.psi_group_type IN ({refund_groups}) THEN d.refund_num ELSE d.num END"
                 # 采购特殊出库可能不属于采退分组，用真实出库单号辅助确定方向。
@@ -283,6 +291,7 @@ def source_queries(conn, module, kind):
                 join = "d.stock_id = r.id"
                 filters.append("r.psi_group_type IN (" + ", ".join(["%s"] * len(module.PSI_GROUP_TYPES)) + ")")
                 params.extend(module.PSI_GROUP_TYPES)
+                filters.append(exclude_other_fms_transfer(code))
                 date_only = False
             from_sql = f"FROM fms_cost.{table} r JOIN fms_cost.{table}_detail d ON {join} "
             from_sql += f"LEFT JOIN oms_product.warehouse w ON {warehouse} = w.warehouse_code "
@@ -291,6 +300,11 @@ def source_queries(conn, module, kind):
             # 采购和其他出入库不套用销售日志的工厂仓路由，避免仅因仓库就误报来源缺失。
             ownership = _ownership_sql("w", shop="shop_code" in main_cols,
                                        warehouse_route=False, factory_code="factory_code" in main_cols)
+
+        from_sql += f"LEFT JOIN oms_product.warehouse scope_wh ON {warehouse} = scope_wh.warehouse_code "
+        filters.append(group_warehouse("scope_wh"))
+        if "business_model" in (cols if kind in ("sales_outbound", "return_income", "no_order_return") else main_cols):
+            filters.append(f"COALESCE({alias}.business_model, 0) <> 2")
 
         # 合法拆分行按来源、业务日期与分组先求和，跨来源再比较完整数量分布。
         sql = (

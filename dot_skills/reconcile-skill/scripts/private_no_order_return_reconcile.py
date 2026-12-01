@@ -21,6 +21,7 @@ from decimal import Decimal
 from typing import Dict, Iterable, List, Sequence, Tuple
 
 from fms_source_reconcile import close_fms_dataset, get_fms_dataset, run_reconciliation
+from reconcile_scope import group_warehouse
 
 try:
     import pymysql
@@ -122,7 +123,9 @@ def fetch_right_summary(conn, start_time: str, end_time: str, pairs: Sequence[Tu
         "SUM(b.arrive_num + b.arrive_defective_num) AS total_num "
         "FROM erp_iom.no_order_inbound_order a "
         "LEFT JOIN erp_iom.sub_no_order_inbound_order b ON a.inbound_order_code = b.inbound_order_code "
+        "LEFT JOIN oms_product.warehouse scope_wh ON a.warehouse_code = scope_wh.warehouse_code "
         "WHERE a.arrive_time BETWEEN %s AND %s "
+        f"AND ({group_warehouse('scope_wh')}) "
         f"AND a.status IN ({status_placeholders}) "
     )
     result: Dict[SUMMARY_KEY, Decimal] = {}
@@ -180,7 +183,9 @@ def fetch_right_detail(conn, start_time: str, end_time: str, pairs: Sequence[Tup
         "SUM(b.arrive_num + b.arrive_defective_num) AS total_num "
         "FROM erp_iom.no_order_inbound_order a "
         "LEFT JOIN erp_iom.sub_no_order_inbound_order b ON a.inbound_order_code = b.inbound_order_code "
+        "LEFT JOIN oms_product.warehouse scope_wh ON a.warehouse_code = scope_wh.warehouse_code "
         "WHERE a.arrive_time BETWEEN %s AND %s "
+        f"AND ({group_warehouse('scope_wh')}) "
         f"AND a.status IN ({status_placeholders}) "
     )
     result: Dict[DETAIL_KEY, Decimal] = {}

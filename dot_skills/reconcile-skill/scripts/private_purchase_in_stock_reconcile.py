@@ -23,6 +23,7 @@ from decimal import Decimal
 from typing import Dict, Iterable, List, Sequence, Tuple
 
 from fms_source_reconcile import close_fms_dataset, get_fms_dataset, run_reconciliation
+from reconcile_scope import group_warehouse
 
 try:
     import pymysql
@@ -135,6 +136,7 @@ def fetch_iom_summary(
         "  OR (o.in_out_type = '2' AND o.order_type = '1' AND o.reason = '13') "
         "  OR (o.in_out_type = '2' AND o.order_type = '6')) "
         "AND (w.warehouse_use_type IS NULL OR w.warehouse_use_type <> 2 OR o.warehouse_code IN ('WH0882','WH0388','WH0390','WH0237','WH0494','WH0979')) "
+        f"AND ({group_warehouse('w')}) "
     )
 
     result: Dict[SUMMARY_KEY, Decimal] = {}
@@ -213,6 +215,7 @@ def fetch_iom_detail(
         "  OR (o.in_out_type = '2' AND o.order_type = '1' AND o.reason = '13') "
         "  OR (o.in_out_type = '2' AND o.order_type = '6')) "
         "AND (w.warehouse_use_type IS NULL OR w.warehouse_use_type <> 2 OR o.warehouse_code IN ('WH0882','WH0388','WH0390','WH0237','WH0494','WH0979')) "
+        f"AND ({group_warehouse('w')}) "
     )
 
     result: Dict[DETAIL_KEY, Decimal] = {}

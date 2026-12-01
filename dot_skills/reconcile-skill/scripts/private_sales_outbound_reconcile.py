@@ -21,6 +21,7 @@ from decimal import Decimal
 from typing import Dict, Iterable, List, Sequence, Tuple
 
 from fms_source_reconcile import close_fms_dataset, get_fms_dataset, run_reconciliation
+from reconcile_scope import group_warehouse
 
 try:
     import pymysql
@@ -180,6 +181,7 @@ def fetch_right_summary(
         "WHERE d.warehouse_delivery_time BETWEEN %s AND %s "
         "AND d.order_status = 7 "
         "AND (w.warehouse_use_type IS NULL OR w.warehouse_use_type <> 2 OR d.warehouse_code IN ('WH0882','WH0388','WH0390','WH0237','WH0494','WH0979')) "
+        f"AND ({group_warehouse('w')}) "
     )
     result: Dict[SUMMARY_KEY, Decimal] = {}
     with conn.cursor() as cursor:
@@ -248,6 +250,7 @@ def fetch_right_detail(
         "WHERE d.warehouse_delivery_time BETWEEN %s AND %s "
         "AND d.order_status = 7 "
         "AND (w.warehouse_use_type IS NULL OR w.warehouse_use_type <> 2 OR d.warehouse_code IN ('WH0882','WH0388','WH0390','WH0237','WH0494','WH0979')) "
+        f"AND ({group_warehouse('w')}) "
     )
     result: Dict[DETAIL_KEY, Decimal] = {}
     with conn.cursor() as cursor:
