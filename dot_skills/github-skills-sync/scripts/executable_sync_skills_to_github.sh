@@ -141,7 +141,13 @@ if [[ -d "$CURRENT_CODEX_SKILLS" ]]; then
     -not -name '.temp' \
     -not -name '.system' \
     -print | while IFS= read -r skill_dir; do
-      "$CHEZMOI_BIN" add "$skill_dir"
+      if [[ -L "$skill_dir" ]]; then
+        find "$skill_dir/" -type f -print0 | while IFS= read -r -d '' skill_file; do
+          "$CHEZMOI_BIN" add "$skill_file"
+        done
+      else
+        "$CHEZMOI_BIN" add "$skill_dir"
+      fi
     done
 
   if [[ "$INCLUDE_SYSTEM" -eq 1 && -d "$CURRENT_CODEX_SKILLS/.system" ]]; then
