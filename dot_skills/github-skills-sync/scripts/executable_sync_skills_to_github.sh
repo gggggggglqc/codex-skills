@@ -136,7 +136,7 @@ add_if_exists "$QODER_HOME_DIR/commands/create-command.md"
 add_if_exists "$QODER_HOME_DIR/permission-match-for-bash/safe-alias-scripts/safe_rm.sh"
 
 if [[ -d "$CURRENT_CODEX_SKILLS" ]]; then
-  find "$CURRENT_CODEX_SKILLS" -mindepth 1 -maxdepth 1 -type d \
+  find "$CURRENT_CODEX_SKILLS" -mindepth 1 -maxdepth 1 \( -type d -o -type l \) \
     -not -name '.git' \
     -not -name '.temp' \
     -not -name '.system' \

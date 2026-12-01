@@ -1,0 +1,4 @@
+interface:
+  display_name: "数仓数据诊断"
+  short_description: "从报表结果定位数据差异层级，区分根因确认与修复复验，交接可追溯证据"
+  default_prompt: "使用 $data-warehouse-diagnosis 处理本次请求，按相关资产版本说明依据、执行范围与待确认事项。"

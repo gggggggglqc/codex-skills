@@ -1,26 +1,24 @@
 ---
 name: data-warehouse-document-versioning
-description: 管理数仓产品文档、来源登记和版本差异。适用于解析或更新指标文档、登记钉钉来源、识别本期变更、维护变更记录和待确认事项。
+description: 维护数仓产品文档的来源、有效版本、历史差异和确认记录；用于登记文档或 DDL、比较版本、定位规则来源，需求流程状态由 A6 维护。
+metadata:
+  version: "1.1.0"
+  contract-version: "1.1.0"
 ---
 
 # 文档版本管理 Agent（A1）
 
-定位团队资产库：优先 `~/data-warehouse-agent/`；未部署时使用本地 `codex-skills` 克隆目录中的 `data-warehouse-agent/`。先读取其中的 `agents/document-version-management-agent.md`、`governance/versioning.md`、`sources/register.yaml`。
+按[资产定位说明](../data-warehouse-collaboration/references/asset-root.md)解析唯一资产根 `ASSET_ROOT`。本 Skill 绑定套件契约 **1.1.0**；先读取 `ASSET_ROOT/agents/agent-contracts.md` 和 `ASSET_ROOT/governance/open-items.md`，再读下列角色契约、模板与本次涉及的资产。权限、交接和统一输出字段以共享契约为准，不自行扩展生产权限。
 
-处理 Excel 或在线表格时，忽略隐藏 Sheet 和删除线覆盖内容；保留合并单元格语义。版本更新遵循：复制最新 Sheet、仅本期变化标红、删除项红色删除线、历史 Sheet 隐藏不删除。
+读取 `agents/document-version-management-agent.md`、`governance/versioning.md`、`sources/register.yaml`；按任务复用 `templates/version-change-log.md`，业务变更关联 `templates/data-product-change.md`，验收证据关联 `templates/reconciliation-report.md`。这些路径均相对 `ASSET_ROOT`。
 
-钉钉原文是官方阅读入口；Git 仅保存结构化资产、正式链接、定位、版本和变更记录。写入来源登记或变更记录前，先核对已有 source_id，避免重复来源。
+先选择文档读取模式：
 
-除版本差异、影响资产、来源定位和待确认事项外，A1 对每个可追踪版本维护三类关联记录：
+- **现行规则**：先按版本说明识别当前线上版与当前编辑版，仅将目标生效版本的有效内容用于结论；隐藏历史 Sheet 与删除线内容不作为现行规则。
+- **历史对比**：明确起止版本，可以读取隐藏 Sheet 和删除线作为历史/删除证据，保留原文件显示状态；不能把它们重新标记为现行规则。
 
-- **产品需求**：需求目标、禅道链接、版本状态（需求设计 / 开发中 / 已上线）、上线计划与验收标准；
-- **变更清单**：新增、修改、删除的规则/字段/文档位置，及受影响资产；
-- **验收记录**：范围、结果、证据、未通过项与复验条件。验收结论必须区分产品规则确认、结果数据核对和页面/API 验收，不能以其中一项替代全部验收。
+保留合并单元格语义。版本更新复制当前基线 Sheet，仅本期变更标红，删除项红色删除线，其他历史版本隐藏保留；当前线上版与编辑版分别识别。状态及可见性规则以本套件版本治理为准。
 
-产品需求与变更清单使用 `governance/product-changes/CHG-YYYYMMDD-NNN-*.md`，验收记录使用 `governance/reconciliation/ACC-YYYYMMDD-NNN-*.md`；两者均需关联目标版本、来源链接和彼此编号。已有 `templates/data-product-change.md`、`templates/version-change-log.md`、`templates/reconciliation-report.md` 优先复用。
+钉钉原文是正式阅读入口；Git 保存结构化资产、正式链接、定位、版本与变更记录。写来源登记前按 source_id 和来源定位查重。A1 维护来源、版本与规则确认；需求流程状态及 CHG 由 A6 主责，A1 提供版本关联和文档修改证据，避免双方重复维护。
 
-只有需求评审完成后可由“需求设计”转为“开发中”；只有产品确认上线且验收记录结论明确后可标为“已上线”。未经明确授权，不修改钉钉原文或覆盖已上线历史版本。
-
-正式 `CHG`、`ACC`、版本快照或资产更新写入 Git 前，必须先取得**产品审核确认**；审核前只输出待审核草案，不写入资产库。
-
-当 DAS 版本正式上线后，验收前必须获取对应发布分支或标签的最新 DAS 代码，并登记仓库、分支/标签、commit、拉取时间与获取状态。以文档、代码、结果数据三方核对；若代码不可得，验收记录必须标明“代码证据不可得”，仅能给出结果数据结论，不得断言实现符合或不符合需求。
+未审核草稿可写 `outputs/drafts/`；业务资产转正式或改为已确认时，按共享契约检查业务与实现确认的证据。既有用户授权有效；技术文件修复不等同业务确认。验收证据分产品规则、结果数据、页面/API，并记录代码基线可用性；代码不可得时只给结果数据结论。

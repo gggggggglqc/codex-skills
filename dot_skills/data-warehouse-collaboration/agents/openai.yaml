@@ -1,0 +1,4 @@
+interface:
+  display_name: "数仓产品协作助手"
+  short_description: "按目标路由数仓专业角色，关联统一资产版本与证据，形成可追溯的协作产物"
+  default_prompt: "使用 $data-warehouse-collaboration 处理本次请求，按相关资产版本说明依据、执行范围与待确认事项。"

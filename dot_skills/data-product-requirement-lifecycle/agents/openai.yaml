@@ -1,0 +1,4 @@
+interface:
+  display_name: "数据产品需求闭环"
+  short_description: "串联需求设计、评审与发布验收，统一管理需求状态、版本和关联文档产物"
+  default_prompt: "使用 $data-product-requirement-lifecycle 处理本次请求，按相关资产版本说明依据、执行范围与待确认事项。"

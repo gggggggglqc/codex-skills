@@ -1,0 +1,4 @@
+interface:
+  display_name: "数仓研发设计"
+  short_description: "依据已确认规则与上游字段生成分层、映射及刷新设计，交付研发评审草案"
+  default_prompt: "使用 $data-warehouse-engineering-design 处理本次请求，按相关资产版本说明依据、执行范围与待确认事项。"
