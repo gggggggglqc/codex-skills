@@ -1,4 +1,4 @@
 interface:
   display_name: "产销核算财务数据核对"
-  short_description: "执行产销月末总核对或九项专项核对，按核心数据与必要维度输出。"
+  short_description: "执行产销月末总核对或各专项核对，按核心数据与必要维度输出。"
   default_prompt: "用 $production-sales-finance-reconciliation 执行产销核算固资核对 2026-10。"
