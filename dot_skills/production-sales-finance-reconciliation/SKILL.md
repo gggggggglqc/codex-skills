@@ -16,11 +16,11 @@ description: 执行产销核算财务数据核对，或按「产销核算＋专�
 | 产销核算销售日志核对 | [销售日志](references/sales-log.md) |
 | 产销核算其他出入库日志核对 | [其他出入库日志](references/other-stock-log.md) |
 | 产销核算生产日志核对 | [生产日志](references/production-log.md) |
-| 产销核算存货核算明细核对 | [存货核算明细](references/production-inventory-cost.md) |
+| 产销核算存货核算明细核对 | [单据明细与核算明细](references/inventory-balance.md#单据明细与核算明细) |
 | 产销核算采购日志核对 | [采购日志](references/purchase-log.md) |
 | 产销核算存货余额核对 | [存货余额及分组发生额](references/inventory-balance.md) |
 
-支持「固定资产」等同义词及 1-7、1–7、1至7 写法。识别到「其他出入库日志」时走对应专项。「存货核算明细」「IMC 单据明细」「参与存货成本核算明细」均指向存货核算明细专项，与生产日志核对的汇报分开。与总入口同句出现的明确专项优先。`产销核算委外加工费核对 2026-10` 可单独执行[委外加工费核对](references/production-log.md#委外加工费核对)。`产销核算发生额凭证核对 2026-10` 可单独执行[分组发生额核对](references/inventory-balance.md#分组发生额与凭证)。
+支持「固定资产」等同义词及 1-7、1–7、1至7 写法。识别到「其他出入库日志」时走对应专项。「存货核算明细」「IMC 单据明细」「参与存货成本核算明细」均指向存货余额方案中的[单据明细与核算明细](references/inventory-balance.md#单据明细与核算明细)一节，与生产日志核对的汇报分开。与总入口同句出现的明确专项优先。`产销核算委外加工费核对 2026-10` 可单独执行[委外加工费核对](references/production-log.md#委外加工费核对)。`产销核算发生额凭证核对 2026-10` 可单独执行[分组发生额核对](references/inventory-balance.md#分组发生额与凭证)。
 
 ## 执行
 
