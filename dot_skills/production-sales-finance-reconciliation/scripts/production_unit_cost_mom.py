@@ -1,4 +1,4 @@
-"""Reconcile month-over-month finished production costs and direct 3000/2000 usage."""
+"""Reconcile month-over-month finished production costs and all direct material usage."""
 from __future__ import annotations
 
 import argparse
@@ -45,9 +45,8 @@ def fetch(cursor, periods, filters):
         JOIN erp_cost.produce_cost_detail c
           ON c.parent_id = r.cost_detail_id AND c.root_id = r.root_id AND c.calc_month = r.calc_month
         WHERE {where} AND r.status = 20 AND r.finish_num > 0
-          AND (c.material_code LIKE %s OR c.material_code LIKE %s)
           AND (c.pick_num <> 0 OR c.pick_material_cost <> 0 OR c.pick_num IS NULL)
-    """, (*args, "3000-%", "2000-%"))
+    """, args)
     return roots, cursor.fetchall()
 
 
