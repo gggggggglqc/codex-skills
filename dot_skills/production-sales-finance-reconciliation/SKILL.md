@@ -1,6 +1,6 @@
 ---
 name: production-sales-finance-reconciliation
-description: 执行产销核算财务数据核对，或按「产销核算＋专项名」核对固资、摊销、工厂财务1–7项、月底订单状态、销售日志、其他出入库日志、生产日志、存货核算明细、采购日志、存货余额及各数据分组发生额与凭证。支持总核对、指定专项及限定日期范围的复核。
+description: 执行产销核算财务数据核对，支持固资、摊销、工厂财务1–7项、月底订单状态、销售日志、其他出入库日志、生产日志、存货核算明细、采购日志、存货余额、各数据分组发生额与凭证，以及「产销财务生产成本单价环比」。
 ---
 
 # 产销核算财务数据核对
@@ -16,6 +16,7 @@ description: 执行产销核算财务数据核对，或按「产销核算＋专�
 | 产销核算销售日志核对 | [销售日志](references/sales-log.md) |
 | 产销核算其他出入库日志核对 | [其他出入库日志](references/other-stock-log.md) |
 | 产销核算生产日志核对 | [生产日志](references/production-log.md) |
+| 产销财务生产成本单价环比 | [成品还原成本和下级领用成本](references/production-unit-cost-mom.md) |
 | 产销核算存货核算明细核对 | [单据明细与核算明细](references/inventory-balance.md#单据明细与核算明细) |
 | 产销核算采购日志核对 | [采购日志](references/purchase-log.md) |
 | 产销核算存货余额核对 | [存货余额及分组发生额](references/inventory-balance.md) |
