@@ -2,17 +2,14 @@
 
 import argparse
 import json
-import sys
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 import pymysql
-from pymysql.cursors import DictCursor
 
-sys.path.insert(0, str(Path.home() / ".skills/database-config/scripts"))
-from load_db_profile import load_profile
+from reconciliation_db import connect
 
 
 def query(cursor, sql, args=()):
@@ -150,13 +147,8 @@ def main():
     args = parser.parse_args()
     start = date.fromisoformat(args.month + "-01")
     end = date(start.year + (start.month == 12), start.month % 12 + 1, 1)
-    profile = load_profile("erp-mysql")
     try:
-        with pymysql.connect(host=profile["DB_HOST"], port=int(profile["DB_PORT"]),
-                             user=profile["DB_USER"], password=profile["DB_PASSWORD"],
-                             charset="utf8mb4", cursorclass=DictCursor,
-                             connect_timeout=5, read_timeout=120) as conn, conn.cursor() as cursor:
-            cursor.execute("START TRANSACTION READ ONLY")
+        with connect() as conn, conn.cursor() as cursor:
             result = compare(*collect(cursor, start, end, args.month))
     except pymysql.MySQLError as error:
         raise SystemExit(f"711 取数失败，MySQL 错误码 {error.args[0]}") from None

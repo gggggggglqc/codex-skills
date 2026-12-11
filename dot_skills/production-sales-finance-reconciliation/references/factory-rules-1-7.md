@@ -1,33 +1,35 @@
 # 工厂财务 1–7 项核对
 
-**必要维度**　业务日期、成本月、工厂、关联单据／明细、物料、基本单位。
+用本包的 [check_factory_rules.py](../scripts/check_factory_rules.py) 核对业务日期、成本月、工厂、关联单据或明细、物料和基本单位。连接及依赖按[运行说明](workspace.md)配置，使用 ERP 只读连接。以下命令从技能包根目录执行，`--output` 指向一个新目录。
 
-| 规则 | 核对数据 |
-|---|---|
-| 1 | IOM 完工入库数量 ↔ MES 报工对应入库数量 |
-| 2 | 完工数量 ↔ 实际成本还原主表 `produce_cost_detail.finish_num` |
-| 3 | 完工数量 ↔ 生产成本管理 `produce_cost.produce_num` |
-| 4 | 完工数量×成本价 ↔ 实际成本还原主表 `produce_cost_detail.total_cost` |
-| 5 | 完工数量×成本价 ↔ 生产成本管理 `produce_cost.actual_produce_amount` |
-| 6 | 实际成本还原的委外费 ↔ 财务外部委外未税含运加工费 |
-| 7 | IOM 领料出库实发数量 ↔ MES 倒冲领料基本单位申请数量 |
-
-复用已安装的 `factory-finance-rules-1-7` 技能的 `references/check-rules.md` 和规则 1、3、5、6、7 的适用脚本。按规则传当期日期、核算月、只读配置路径和新输出路径。规则 1 按关联明细调整报工量。规则 6 取实际成本还原根节点 `outside_cost` 和外部往来（类型 2）有效加工费。规则 7 按基本单位比较。
-
-## 规则 2、4 取数
-
-实际成本还原页面调用 `produceCostDetail/searchRootProduceCostDetailPage`，对应 `erp_cost.produce_cost_detail` 中 `parent_id = 'root'` 的主表行。规则 2 汇总 `finish_num`，规则 4 汇总 `total_cost`。按 `calc_month` 和目标工厂、仓库、物料范围取数，保留业务范围内主产品和副产品根行。检查根行唯一键 `cost_detail_id` 和计算状态。已计算样本按共同维度汇总，非成功行列计算状态及影响范围。生产总成本直接取 `total_cost`，显示单价乘数量用于解释舍入。
-
-旧 `check_rule2_db.py`、`check_rule4_db.py` 的完工业务侧取数可用于历史期。实际成本还原侧按下列查询模板重取。按工厂／仓库／物料先汇总，按双方可比维度匹配，保留两侧行数及单边缺行。数量按基本单位核，金额保留原精度和分位结果。
-
-```sql
-SELECT factory_code, warehouse_code, material_code, status,
-       COUNT(*) AS root_rows, SUM(finish_num) AS finish_qty, SUM(total_cost) AS total_cost
-FROM erp_cost.produce_cost_detail
-WHERE calc_month = %s AND parent_id = 'root'
-GROUP BY factory_code, warehouse_code, material_code, status;
+```bash
+python3 scripts/check_factory_rules.py --month 2026-11 --output ./results/factory-2026-11
+python3 scripts/check_factory_rules.py --month 2026-12 --rule 2 --rule 3 \
+  --factory GC0114 --warehouse WH0468 --sql-only --output ./results/factory-2026-12-sql
 ```
+
+默认全选。可重复传入 `--rule`、`--factory`、`--warehouse` 和 `--material`。未指定编码时查询所属期间的全范围。每月成本结果对应完整的业务月，所以规则 2–6 按月执行。单跑规则 1 或 7 可用 `--start-date YYYY-MM-DD --end-date YYYY-MM-DD` 指定月内起止日，两端均包含。
+
+| 规则 | 比对来源与口径 |
+|---|---|
+| 1 | IOM 完工入库明细主产品 `actual_num + defective_actual_num` 与 MES 报工核对。IOM 按完工单头 `billing_time`，MES 按报工单头 `create_time`。按 `report_work_order_detail_id = detail_id`、工厂、物料、基本单位匹配。右侧报工量取同范围关联 IOM 完工数量，重点复核两侧独有、跨期、无关联或物料单位不一致的记录。启用仓库过滤时，以有相应仓库完工关联的报工明细界定 MES 范围。 |
+| 2 | 完工数量 ↔ 实际成本还原根行 `erp_cost.produce_cost_detail.finish_num`。 |
+| 3 | 完工数量 ↔ 生产成本管理 `erp_cost.produce_cost.produce_num`。 |
+| 4 | IOM 完工入库明细 `cost_price × (actual_num + defective_actual_num)` ↔ 实际成本还原根行 `produce_cost_detail.total_cost`。 |
+| 5 | 同规则 4 的 IOM 完工金额 ↔ 生产成本管理 `produce_cost.actual_produce_amount`。 |
+| 6 | 实际成本还原根行 `produce_cost_detail.outside_cost` ↔ 外部往来委外明细 `outsourcing_order_detail.outsourcing_not_tax_freight_cost`。财务侧按委外头 `order_billing_time`、`outsourcing_order_type = 2`，计算成功 `calc_status = 2` 的金额参与比较。其他状态在证据表中列明。 |
+| 7 | IOM 倒冲领料出库 `actual_num` ↔ MES 倒冲领料 `base_unit_apply_num`。IOM 按 `billing_time` 和 `order_type = 5`，MES 按 `take_time` 和 `take_order_type = 2`。同时匹配领料单、领料明细、工厂、发料仓、物料和基本单位。同一领料明细拆成多个出库行时先求和。 |
+
+## 实际成本还原和完工来源
+
+规则 2、4、6 读取 `parent_id = 'root'`，与「实际成本还原」主表同源。按 `calc_month`、工厂、仓库、物料取数，覆盖业务范围内的主产品和副产品。检查 `cost_detail_id` 唯一性和计算状态，已计算样本取 `status = 20`。规则 4 采用 `total_cost`，保留原差额及分位差额。规则 6 留存所有根行证据，常规生产根行委外金额为零且财务侧无委外明细时略过该组合。规则 2、3 以工厂、仓库、物料对齐完工与成本，成本表没有独立单位列，先核实完工明细的基本单位。一个组合出现多单位或未带单位时标记待复核。
 
 ## 新生产日志上线后的完工数量
 
-依据已确认的上线生效日及目标账期日志来源切换规则 2、3 的完工数量侧。按财务完工账务时间取 `erp_iom.finance_finish_job.billing_time`，按 `finance_finish_job_id` 唯一归集 `arrive_num`，覆盖对应的主产品、副产品及财务展开中间品。分别与实际成本还原根行 `finish_num`、生产成本管理 `produce_num` 核对。复用规则 3 脚本时取其中的生产成本管理数据，完工数量侧按新口径取数。在工厂、仓库、物料、基本单位的共同范围内比较，按来源映射区分财务展开行和归集遗漏。切换月按生效日前后核实源行归属，月度成本结果仅在双方覆盖相同成本月时比较。历史账期按当时来源复核。
+规则 2、3 默认以 2026-12-01 为生效日，执行前按目标账期确认生产日志的实际来源。生效日前按 IOM 完工单头 `billing_time` 取业务数量，生效日起按 `erp_iom.finance_finish_job.billing_time` 取 `arrive_num`，覆盖主产品、副产品及财务展开中间品。每个 `finance_finish_job_id` 只计一次，重复或缺失 ID 的组合标记待复核。证据保留财务明细 ID 和原业务 `stock_order_detail_id`，用于回查展开来源。
+
+已确认实际生效日不同时传 `--finance-start YYYY-MM-DD`，自动按该日期切分完整业务月。若整个目标期已确认使用统一来源，可显式指定 `--completion-source business` 或 `--completion-source finance`。规则 4、5 仍按表中业务侧金额口径执行。
+
+## 结果
+
+`summary.json` 列核对版本、来源、范围、两侧记录数和各项状态。`ruleN.csv` 列匹配组合、两侧行数及值、有效差额和核对状态。用 `ruleN_left.csv`、`ruleN_right.csv` 的工厂、仓库、单号、明细和来源标识追溯差异。两侧皆空为 `NO_DATA`，单侧行显示 `LEFT_ONLY` 或 `RIGHT_ONLY`。异常来源行保留在证据中，同组为 `REVIEW`，差额留空。存在差异或缺数时结果仍可导出。连接或规则执行失败会返回非零退出码并记录错误类型。

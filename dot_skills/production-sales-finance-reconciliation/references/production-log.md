@@ -9,7 +9,7 @@
 3. 完工侧按切换版源码核对字段：`business_code` 取有效入库单号 `COALESCE(NULLIF(stock_order_id,''), main_stock_order_id)`（副产品无完工单号回退主单），`source_order_id` 为报工单号，`billing_time` 取单内最早值；`num = arrive_num`（`defective_arrive_num` 硬编码 0），单位取财务明细 `base_unit_code`；仅工厂仓同步（仓库名含“委外”或工厂仓且已绑定工厂），非工厂仓完工不进日志；金额 `production_tax_cost = num × cost_price`，未税 `production_cost` 按购方集采公司税率、`company_*` 按销方集采公司税率各以 HALF_EVEN 拆分；同一财务单按 `stock_type`（工厂物料存货类别／OEM 前缀）拆成多条 header（同 `business_code` 多个 `record_id`），对账按 business_code＋仓库＋物料聚合。明细表不落财务行 ID（`finance_finish_job_id`／`detail_id` 不存储），明细级只能按 `record_id`＋物料＋数量单价核。
 4. 明细级检查正数量但零价、漏回写、公司单价为空。公司单价缺失按已确认分组规则判定。核对应有效凭证字段、合并流水和科目。804 委外完工执行下方加工费核对；切换后 804 的 807／808／810／811 仍由 FMS 按 `finance_finish_job_id` 关联 `outsourcing_order_detail.detail_id` 生成（2026-11-25～30 804 含税含运合计 21,701.50）。投入和完工差异按对应费用期间核算。
 5. IMC 区域核算 57／166 与财务明细不在本专项比对：该类核对按[单据明细与核算明细](inventory-balance.md#单据明细与核算明细)（产销核算存货核算明细核对）执行，结果单独汇报，不纳入生产日志核对、不与 FMS／财务差异混计。生产日志核对的汇报输出不得列示任何 IMC 数字或对比行；同样不得列示生产单位口径的对比或换算行。
-6. 可复用 `scripts/reconcile_oct2026_fms_imc_documents.py`（已按财务单来源更新，支持 `--start／--end／--month／--out` 参数；只取 FMS、财务完工／领料明细三类数据，不取 `finish_job_stock_order_detail` 与 IMC），`outputs/factory_month_end_202610/production_voucher/`。已知切换需求与单日实测在 `docs/工厂生产日志切换财务单据_需求评审稿.md` 和 `outputs/production_source_prd_20261119/2026-10-12_生产日志财务切换试算.md`。按试算结果验证异常覆盖。
+6. 财务单来源用 `python scripts/reconcile_production_logs.py --fetch --month YYYY-MM --out <目录>`。查单日或区间用 `--start YYYY-MM-DD --end YYYY-MM-DD`，结束日不含。分析同期间已提供的 `fms.json`、`finance_in.json`、`finance_out.json` 时省略 `--fetch`；输入结构见该脚本的查询别名。凭证用 `python scripts/extract_production_vouchers.py --month YYYY-MM --fiscal-period YYYY.MM --org <组织> --book <账簿> --out <目录>`，按策略、合推批次和实际凭证行复核，详见[分组发生额与凭证](inventory-balance.md#分组发生额与凭证)。历史业务单来源按完工单号／领料出库单号、仓库、物料分别关联 IOM 表头和子表，账期取头表账务日期，完工取实际正残数量，领料取基本单位实发数量，各自按同步当时的字段和来源范围与 FMS 比较。
 
 新日志生效后，P01 按财务单有效入库单号＋物料汇总 `arrive_num` 与 FMS 完工日志核对，再复用[财务完工数量核对](factory-rules-1-7.md#新生产日志上线后的完工数量)，同月分别对实际成本还原和生产成本管理。月度成本结果与单日 FMS 明细使用各自可比期间。上线生效以前按当期日志来源执行。
 
@@ -27,4 +27,4 @@
 
 1. 财务侧联 `erp_cost.outsourcing_order` 和 `outsourcing_order_detail`，取外部往来类型 2。按完工入库单号、委托方和财务完工明细 ID 配对，复核受委托方、物料、数量和单位。807、808 的委托方取 FMS 购方集采公司。财务报价子行的 `detail_id` 对应 `finance_finish_job_id`。FMS 未落来源明细 ID 时，经 IOM 桥接到可比组合，保留同组行数和两侧各自独有的记录。
 2. 分别比较 807、808 的明细金额。差异用财务未税／含税含运单价各乘数量定位，再检查委托方匹配、同步时点、计价状态、舍入和重复计费。公司维度在适用时核 810、811。无对应报价、应计价但为零以及没有可比业务分别记录。明细齐全且两种金额各自对齐到分才记为一致。
-3. 复用 `outputs/factory_month_end_202610/purchase_outsource/` 的取数与 CG04 配对结果。旧提取只覆盖含税含运，核 807 时追加财务明细的 `outsourcing_not_tax_freight_price`、`outsourcing_not_tax_freight_cost` 和 FMS 子单的 `outsourcing_not_tax_freight_price`，沿同一配对核对。若继续核凭证，另用有效策略复算，并保留凭证端自身差额。
+3. 用 `python scripts/extract_outsourcing.py --month YYYY-MM --out <目录> --fee-only` 取 FMS、财务加工报价与财务完工桥接数据。由财务完工行追同一委托方报价并按上表核对。若继续核凭证，另用有效策略复算，并保留凭证端差额。

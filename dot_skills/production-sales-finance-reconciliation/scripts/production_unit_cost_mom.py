@@ -3,17 +3,14 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 import pymysql
-from pymysql.cursors import DictCursor
 
-sys.path.insert(0, str(Path.home() / ".skills/database-config/scripts"))
-from load_db_profile import load_profile
+from reconciliation_db import connect
 
 
 RESTORED = ("reduce_material_cost", "reduce_labor_cost", "reduce_workshop_cost", "reduce_outside_cost")
@@ -180,14 +177,8 @@ def main():
     args = parser.parse_args()
     current = date.fromisoformat(args.month + "-01")
     previous = (current - timedelta(days=1)).replace(day=1)
-    profile = load_profile("erp-mysql")
     try:
-        with pymysql.connect(
-            host=profile["DB_HOST"], port=int(profile["DB_PORT"]), user=profile["DB_USER"],
-            password=profile["DB_PASSWORD"], charset="utf8mb4", cursorclass=DictCursor,
-            connect_timeout=6, read_timeout=120,
-        ) as conn, conn.cursor() as cursor:
-            cursor.execute("START TRANSACTION READ ONLY")
+        with connect() as conn, conn.cursor() as cursor:
             roots, children = fetch(cursor, (previous, current), (args.factory, args.warehouse, args.material))
     except pymysql.MySQLError as error:
         raise SystemExit(f"成本环比取数失败，MySQL 错误码 {error.args[0]}") from None

@@ -24,4 +24,4 @@
 - 另列下级物料对每件成品的领用金额＝下级领用金额除以同成品同工厂同完工仓当期完工数量，以区分下级物料的单价变动和单位成品领用量变动。领料仓差异可在下级明细追溯。
 - 两张结果页为「成品单价环比」和「下级领用环比」。成品下级领用金额与成品还原材料费用各有独立口径。逐级还原时只将本规则命中的直接领用行计一次。
 
-可用本技能 `scripts/production_unit_cost_mom.py --month 2026-11 --out 生产单价环比.json` 取数及计算。支持 `--factory`、`--warehouse`、`--material`。使用 `erp-mysql` 只读连接，输出单品汇总、同工厂仓明细、下级领用和根行覆盖数。实绩保存在本地结果目录。
+运行 `python scripts/production_unit_cost_mom.py --month YYYY-MM --out 生产单价环比.json` 取数及计算。支持 `--factory`、`--warehouse`、`--material`。使用 `erp-mysql` 只读连接，输出单品汇总、同工厂仓明细、下级领用和根行覆盖数。实绩保存在本地结果目录。
