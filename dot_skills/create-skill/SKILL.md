@@ -1,8 +1,8 @@
 ---
 name: create-skill
 version: 1.0.0
-description: Guides users through creating effective Agent Skills for QoderWork. Use when the user wants to create, write, or author a new skill, or asks about skill structure, best practices, or SKILL.md format.
-description_zh: 引导用户为 QoderWork 创建有效的 Agent 技能。当用户想要创建、编写或制作新技能，或询问技能结构、最佳实践或 SKILL.md 格式时使用。
+description: "为 QoderWork 创建或编写 Skill，了解其 SKILL.md 结构、资源组织和编写规范。"
+description_zh: "为 QoderWork 创建或编写 Skill，了解其 SKILL.md 结构、资源组织和编写规范。"
 ---
 
 # Creating Skills in QoderWork

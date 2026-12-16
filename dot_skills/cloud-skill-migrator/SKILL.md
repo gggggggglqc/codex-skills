@@ -1,6 +1,6 @@
 ---
 name: cloud-skill-migrator
-description: 将本地或桌面Skill改造为由云端智能体编排Python沙箱、SQL MCP和上传工具的版本；用于生成云端版技能、迁移数据库直连技能、按reconcile v3方案重构。产出可部署技能包、迁移报告与分层验证记录，不直接执行待迁移技能的业务操作。
+description: "将桌面 Skill 或直连数据库的核对包迁移至云端 Python 沙箱、SQL MCP 与上传工具，适用于打包、改造和验证迁移。"
 metadata:
   version: 1.0.0
 ---

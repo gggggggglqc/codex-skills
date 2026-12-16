@@ -371,6 +371,8 @@ def main(argv=None):
     result = analyze(source, earlier, args.mold_subject or ['1601.03'])
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2, default=str) + '\n', encoding='utf-8')
+    from check_summaries import asset_report
+    asset_report(result, args.output)
     print(json.dumps(dict(finance_basis=result['finance_basis'], issues=result['issues'],
                           original=result['original']['totals'], cumulative=result['cumulative']['totals']),
                      ensure_ascii=False, indent=2, default=str))

@@ -1,43 +1,25 @@
 ---
 name: factory-finance-rules-1-7
-description: 工厂财务 1-7 数据核对 skill。用于按月份核对完工入库、报工入库、实际成本还原、生产成本管理、委外加工金额、领料出库和倒冲领料数据；适用于用户要求“工厂财务核对”“1-7规则核对”“完工入库和成本核对”“委外加工金额核对”“领料出库和倒冲领料核对”“生成结果并发送机器人”时。内置数据库脚本、规则说明、桌面结果输出和钉钉/企业微信/飞书机器人通知能力。
+description: "本机按月执行工厂财务 1–7 项或单条核对，涵盖完工与报工、成本还原、委外和倒冲领料。指定产销核算或新生产日志时用产销包。"
 version: 1.0.0
 ---
 
 # 工厂财务1-7数据核对
 
-使用本 skill 按固定的 1-7 规则执行工厂财务数据核对，并生成 CSV 结果和汇总消息。
+按月执行本机工厂财务核对。先确定月份和规则范围，按[核对规则](references/check-rules.md)确认日期、数量、单位和金额。用户要求云端沙箱执行时使用 `factory-finance-rules-1-7-cloud`。如涉及产销核算、新生产日志、财务展开中间品或 `finance_finish_job`，先核对 `production-sales-finance-reconciliation` 的 `references/factory-rules-1-7.md` 中规则 2、3 的实际生效日期与来源，不混用不同版本的结果。
 
-## 核心流程
+## 选择执行入口
 
-1. 先确认核对月份，通常传入 `--start-date`、`--end-date`、`--calc-month`。
-2. 读取 `references/check-rules.md` 确认规则口径。
-3. 运行单条规则脚本或总入口脚本。
-4. 结果文件默认生成到桌面，文件名默认使用中文规则名。
-5. 如果配置了机器人，结果文件生成后调用机器人发送汇总。
-6. 有差异不等于执行失败；脚本执行失败才应中断排查。
+命令以本技能目录为基准，使用装有对应数据库驱动的 Python 3。显式传入本次起止日期、规则 2–6 的成本月份（该月首日）、本机只读配置文件及结果路径，避免脚本中的示例日期和 Windows 路径。默认在当前用户的桌面目录按下文命名。
 
-## 一键执行 1-7
+- 只核对或生成文件时，按所选范围运行 `scripts/check_ruleN_db.py`。全量按规则 1–7 逐一执行，按原文件名汇总各项状态、汇总差异和差异行数。核实脚本成功取数并生成当期文件后再判定业务差异；缺输出、异常退出或报错单列，继续其他独立规则。
+- `scripts/run_rules_1_7_and_notify.py` 运行全部规则后会直接调用 `scripts/send_robot_message.py`。仅在用户要求全量核对并已授权向该机器人发送、且总入口的参数符合目标口径时使用。该入口对规则 1 有额外的表和日期参数，执行前与单条脚本及有效规则核对。只发部分规则时按授权范围单独汇总。回执不明时先核查送达情况。
 
-使用总入口：
+以下为单条示例，替换账期和路径后使用。
 
-```powershell
-python C:\Users\lqc\.codex\skills\factory-finance-rules-1-7\scripts\run_rules_1_7_and_notify.py --start-date 2026-03-01 --end-date 2026-03-31 --calc-month 2026-03-01 --title "工厂账务核对 1-7 结果"
+```bash
+python3 scripts/check_rule2_db.py --start-date 2026-03-01 --end-date 2026-03-31 --calc-month 2026-03-01 --env-file "/path/to/erp-mysql.env" --output "/path/to/规则2-完工入库单数量等于实际成本还原的完工入库数量-2026_03.csv"
 ```
-
-总入口会依次执行：
-
-- `scripts/check_rule1_db.py`
-- `scripts/check_rule2_db.py`
-- `scripts/check_rule3_db.py`
-- `scripts/check_rule4_db.py`
-- `scripts/check_rule5_db.py`
-- `scripts/check_rule6_db.py`
-- `scripts/check_rule7_db.py`
-
-然后生成汇总文件并调用：
-
-- `scripts/send_robot_message.py`
 
 ## 单条规则入口
 
@@ -71,6 +53,12 @@ python C:\Users\lqc\.codex\skills\factory-finance-rules-1-7\scripts\run_rules_1_
 6. 实际成本还原的实际委外加工总费用 = 财务-委外加工明细金额
 7. 领料出库单数量 = 生产收发-倒冲领料单数量
 
+## 结果核验
+
+检查本次运行日志、两侧数据覆盖和新生成的 CSV。单项脚本正常结束时，退出码 1 表示存在差异；报错也可能返回 1，须结合汇总和文件区分。退出码 0 且无有效样本时标明无数据。两侧记录数或关联完整性无法确认时说明范围。
+
+规则 1 以报工明细关联，单条脚本最终按物料比较。调整后的报工侧按报工日期筛选，关联的完工子查询未另限完工日期。遇到跨月差异核实两侧日期和关联明细，仅凭物料汇总无法证明每条明细一致。规则 2/3 和 4/5 各自共用成本字段，说明证据重合。
+
 ## 关键口径提醒
 
 - 规则 1：报工数量按关联完工入库明细调整，不直接取原始 `report_work_num`。
@@ -81,7 +69,7 @@ python C:\Users\lqc\.codex\skills\factory-finance-rules-1-7\scripts\run_rules_1_
 
 ## 机器人配置
 
-机器人配置放在 `.env` 中。默认读取：
+机器人配置保存在本机 `.env` 中。用 `--env-file` 指定实际位置，下面是原 Windows 环境的默认路径。
 
 ```powershell
 D:\codex\codex-file-organizer\.env
@@ -125,7 +113,7 @@ RECONCILE_NOTIFY_KEYWORD=数据核对
 - `规则7-领料出库单数量等于生产收发倒冲领料单数量-2026_03.csv`
 - `规则1到7汇总结果-2026_03.md`
 
-如需输出到非桌面目录，使用 `--output-dir` 指定。
+单条脚本用 `--output` 指定文件，总入口用 `--output-dir` 指定目录。
 
 ## 差异排查
 

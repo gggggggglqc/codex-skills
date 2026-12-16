@@ -1,6 +1,6 @@
 ---
 name: mattpocock-to-issues
-description: Break a plan, spec, or PRD into independently-grabbable issues on the project issue tracker using tracer-bullet vertical slices. Use when user wants to convert a plan into issues, create implementation tickets, or break down work into issues.
+description: "Use to split a plan, PRD or spec into independently deliverable vertical issues on the project tracker."
 ---
 
 > Imported from mattpocock/skills. Original command: `/to-issues`. Local skill name: `mattpocock-to-issues`.

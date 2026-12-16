@@ -205,8 +205,38 @@ def document_display(rows):
             'document_samples': [{k: r[k] for k in columns if k in r} for r in ordered[:5]]}
 
 
+def business_result(item):
+    state = item["state"]
+    if state == "ERROR":
+        return "取数失败"
+    if state == "EXPLAIN_ONLY":
+        return "未执行（仅查询计划）"
+    if state not in ("OK","NEEDS_REVIEW"):
+        return "未执行"
+    if item["key"] == "09_finished_stock":
+        note = f"正库存 {item['positive_stock_rows']}，零库存 {item['zero_stock_rows']}，负库存 {item['negative_stock_rows']}"
+    elif item["key"] == "10_delivery":
+        note = "仅导出时间供复核"
+    elif item["rows"]:
+        note = "有命中，核实单据状态"
+    elif not item.get("scope_rows"):
+        note = "范围内无记录"
+    else:
+        note = "未命中条件"
+    return note + ("，缺值或未知状态待核" if state == "NEEDS_REVIEW" else "")
+
+
+def example(item):
+    rows = item.get("document_samples", [])
+    if not rows:
+        return "—"
+    row = rows[0]
+    return str(row.get("document_no") or row.get("goods_code") or "—")
+
+
 def export_excel(manifest, directory):
     from openpyxl import Workbook
+    from reporting import jump, style_table, title_line
     from openpyxl.styles import Font, PatternFill
     from openpyxl.utils import get_column_letter
 
@@ -237,16 +267,17 @@ def export_excel(manifest, directory):
         [f"月底订单状态核对 {manifest['month']}"],
         [f"技能版本：{manifest['version']}"],
         [f"运行时间：{manifest['started_at']}，第 1–9 项为运行时状态"],
-        ['核对项', '运行状态', '命中记录', '去重单据', '范围记录', '空状态记录'],
+        ['核对项', '业务结果', '命中记录', '去重单据', '范围记录', '空状态记录', '代表单号或商品', '查询验证'],
     ]:
         write_row(overview, row)
     for item in manifest['queries']:
         write_row(overview, [
-            item['title'], item['state'], item.get('rows'), item.get('distinct_documents'),
-            item.get('scope_rows'), item.get('null_status_rows'),
+            item['title'], business_result(item), item.get('rows'), item.get('distinct_documents'),
+            item.get('scope_rows'), item.get('null_status_rows'), example(item), item['state'],
         ])
         sheet = workbook.create_sheet(item['key'][:31])
-        write_row(sheet, [item['title'], item['state']])
+        jump(overview.cell(overview.max_row, 1), sheet.title)
+        write_row(sheet, [item['title'], business_result(item), item['state']])
         path = directory / (item['key'] + '.csv')
         if item['state'] not in ('OK', 'NEEDS_REVIEW'):
             continue
@@ -271,7 +302,11 @@ def export_excel(manifest, directory):
         format_table(sheet, 2)
     if 'transfer_distinct_documents' in manifest:
         write_row(overview, ['调拨双向去重', '', None, manifest['transfer_distinct_documents']])
-    format_table(overview, 4)
+    if not manifest["queries"]:
+        write_row(overview, ["查询", "取数失败" if manifest["state"] == "ERROR" else "未执行"])
+    for row in (1,2,3):
+        title_line(overview, row, overview.cell(row,1).value, 8, row==1)
+    style_table(overview, [30,47,14,14,14,14,29,19],4,1,height=38)
     filename = 'ERP供应链单据状态核查_' + manifest['month'] + '.xlsx'
     workbook.save(directory / filename)
     return filename
@@ -367,14 +402,16 @@ def transfer_document_count(manifest, directory):
 
 
 def report(manifest, directory):
+    for item in manifest['queries']:
+        item['business_result'] = business_result(item)
     write_json(directory / 'summary.json', manifest)
     lines = [f"# ERP供应链核查（{manifest['month']}）", '',
              f"运行时间：{manifest['started_at']}；查询执行状态：{manifest['state']}。", '',
-             '第1—9项为运行时当前状态，不是历史月末快照；月份参数仅作用于第10项。',
+             '第 1–9 项按运行时状态查询。月份仅用于第 10 项。',
              '第10项仅导出发货与代客收货时间。', '',
-             '|核查项|命中记录|去重单据|查询验证|', '|---|---:|---:|---|']
+             '|核查项|业务结果|命中记录|去重单据|代表单号或商品|查询验证|', '|---|---|---:|---:|---|---|']
     for item in manifest['queries']:
-        lines.append(f"|{item['title']}|{item.get('rows', '—')}|{item.get('distinct_documents') if item.get('distinct_documents') is not None else '—'}|{item['state']}|")
+        lines.append(f"|{item['title']}|{business_result(item)}|{item.get('rows', '—')}|{item.get('distinct_documents') if item.get('distinct_documents') is not None else '—'}|{example(item)}|{item['state']}|")
     if 'transfer_distinct_documents' in manifest:
         lines += ['', f"调拨源仓与目标仓合计去重 {manifest['transfer_distinct_documents']} 单。"]
     if manifest.get('excel_file'):
@@ -390,7 +427,7 @@ def report(manifest, directory):
                          location, row.get('inventory_flag') or row.get('status_name', ''),
                          row.get('delivery_time') or row.get('create_time', '')))
         if not item.get('document_samples'):
-            lines.append('|未取得明细|查询失败待核查|—|—|' if item['state'] == 'ERROR' else '|无命中记录|—|—|—|')
+            lines.append(f'|—|{business_result(item)}|—|—|')
     lines += ['', 'OK 表示查询成功且明细与分组计数一致。按各项状态和数量判定业务异常。',
               '调拨源仓、目标仓的整体结果按调拨单号去重。库存情况查看 stock_num。',
               '第 1、2、7、8 项的非完成条件可命中取消或撤销等状态。',

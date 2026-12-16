@@ -1,6 +1,6 @@
 ---
 name: zentao-api
-description: 调用禅道（ZenTao）RESTful API v2.0 完成用户请求，覆盖项目集、产品、项目、执行、需求（Story/Epic/Requirement）、Bug、任务、测试用例、测试单、产品计划、版本、发布、反馈、工单、应用、用户、文件等 20 个模块的增删改查及状态流转操作。当用户提到禅道、zentao、查询项目进展、获取 Bug 列表、更新需求状态、创建任务等项目管理相关操作时使用本技能。
+description: "查询或维护禅道项目、执行、需求、Bug、任务、用例及版本等数据。常规禅道操作或指定 REST API、旧版会话认证时使用。"
 metadata:
   author: Sun Hao <sunhao@chandao.com>
   repository: https://github.com/easysoft/zentao-skills.git

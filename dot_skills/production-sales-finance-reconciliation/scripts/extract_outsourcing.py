@@ -97,6 +97,10 @@ def main():
         rows = extract(cursor, period, names)
     for name, records in rows.items():
         save_json(args.out, f"outsourcing_{name}", records)
+    from reporting import extraction_note
+    extraction_note(args.out, "委外加工费" if args.fee_only else "委外采购", args.month,
+                    "范围包括 "+"、".join(names)+"。同一来源可能回联其他月份。",
+                    "按完工单号、财务明细和委托方核对数量及加工费。未税与含税分别比较。")
 
 
 if __name__ == "__main__":

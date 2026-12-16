@@ -124,8 +124,9 @@ def by_month(row, month, column="event_date"):
     return row[column][:7] == month
 
 
-def event(row, qty, **metadata):
-    return {**row, "event_date": row["event_date"][:10], "qty": qty, **metadata}
+def event(row, qty, *fields, **metadata):
+    missing = any(row.get(k) in (None,"") for k in fields)
+    return {**row, **({"missing_qty": True} if missing else {}), "event_date": row["event_date"][:10], "qty": qty, **metadata}
 
 
 def group(rows, fields):
@@ -145,16 +146,20 @@ def compare(rule, check, left, right, fields, details):
         rn, rb = b.get(key, (ZERO, []))
         source_key_missing = any(not value for field, value in zip(fields, key) if field in ("doc", "line", "material"))
         state = (
+            "数量缺失" if any(r.get("missing_qty") for r in la+rb) else
             "仅日志" if not rb else
             "仅对侧" if not la else
             "来源键缺失" if source_key_missing else
             "数量差" if ln != rn else "一致"
         )
         count[state] += 1
-        if state != "一致":
+        duplicate = "line" in fields and (len(la)>1 or len(rb)>1)
+        if state != "一致" or duplicate:
             details.append({
-                "rule": rule, "check": check, "state": state, **dict(zip(fields, key)),
-                "fms_qty": ln, "business_qty": rn, "fms_minus_business": ln - rn,
+                "rule": rule, "check": check, "state": "明细重复待核" if state == "一致" else state, **dict(zip(fields, key)),
+                "fms_qty": ln if la and not any(r.get("missing_qty") for r in la) else None,
+                "business_qty": rn if rb and not any(r.get("missing_qty") for r in rb) else None,
+                "fms_minus_business": ln - rn if state in ("数量差","一致") else None,
                 "fms_lines": len(la), "business_lines": len(rb),
                 "fms_ids": "|".join(str(x.get("log_line", x.get("id", x.get("line", "")))) for x in la),
                 "business_ids": "|".join(str(x.get("line", "")) for x in rb),
@@ -165,17 +170,25 @@ def compare(rule, check, left, right, fields, details):
     duplicates_b = sum(len(v[1]) > 1 for v in b.values())
     if not count:
         status = "无可比记录"
-    elif any(state != "一致" for state in count):
+    elif count["数量差"]:
         status = "有差异"
+    elif count["数量缺失"] or count["来源键缺失"]:
+        status = "缺数据"
+    elif count["仅日志"] or count["仅对侧"]:
+        status = "单边待核"
     elif "line" in fields and (duplicates_a or duplicates_b):
         status = "明细键重复待核"
     else:
         status = "通过"
+    if not left or any(r.get("missing_qty") for r in left):
+        total_a = None
+    if not right or any(r.get("missing_qty") for r in right):
+        total_b = None
     return {"rule": rule, "check": check, "fms_rows": len(left), "business_rows": len(right),
             "fms_docs": len({r.get("doc") for r in left}), "business_docs": len({r.get("doc") for r in right}),
-            "fms_qty": total_a, "business_qty": total_b, "fms_minus_business": total_a - total_b,
+            "fms_qty": total_a, "business_qty": total_b, "fms_minus_business": total_a - total_b if None not in (total_a,total_b) and status in ("通过","有差异") and not (count["仅日志"] or count["仅对侧"] or count["来源键缺失"]) else None,
             "matched_keys": count["一致"], "fms_only_keys": count["仅日志"], "business_only_keys": count["仅对侧"],
-            "quantity_diff_keys": count["数量差"], "missing_key_count": count["来源键缺失"], "fms_duplicate_keys": duplicates_a,
+            "quantity_diff_keys": count["数量差"], "missing_qty_keys":count["数量缺失"], "missing_key_count": count["来源键缺失"], "fms_duplicate_keys": duplicates_a,
             "business_duplicate_keys": duplicates_b,
             "empty_key_components": [field for index, field in enumerate(fields) if any(not key[index] for key in a.keys() | b.keys())],
             "status": status}
@@ -206,14 +219,14 @@ def reconcile(out, month):
 
     for rule, grp in RULES.items():
         qty_field = "ship" if rule in ("S01", "S02") else "refund"
-        left_all = [event(r, num(r, qty_field)) for r in sales if r["grp"] == grp]
-        ui = [event(r, num(r, qty_field)) for r in sales_summary if r["grp"] == grp]
+        left_all = [event(r, num(r, qty_field), qty_field) for r in sales if r["grp"] == grp]
+        ui = [event(r, num(r, qty_field), qty_field) for r in sales_summary if r["grp"] == grp]
         matching_units.extend(dict(rule=rule, unit=u, rows=n) for u, n in Counter(r["unit"] for r in ui).items())
         summary.append(compare(rule, "日志来源详情对页面子单汇总", left_all, ui, sales_ui, diffs))
         if rule in ("S01", "S02"):
             src_name = "mes_ship" if rule == "S01" else "mes_receive"
             src = read(out, src_name)
-            right = [event(r, num(r, "qty")) for r in src if r["status"] == "30"]
+            right = [event(r, num(r, "qty"), "qty") for r in src if r["status"] == "30"]
             left = left_all
             key = (*base_sales_key, "out_wh", "in_wh")
             if rule == "S02":
@@ -225,25 +238,26 @@ def reconcile(out, month):
             mes = read(out, "mes_reject" if is_reject else "mes_return")
             accepted = ("30", "40", "50", "60") if is_reject else ("15", "20", "25", "30")
             iom_month = [r for r in iom if by_month(r, month) and r["status"] in accepted]
-            arrived = [event(r, num(r, "good_arrive") + num(r, "bad_arrive")) for r in iom_month]
-            right = [event(r, num(r, "good_actual") + num(r, "bad_actual")) for r in iom_month]
+            arrive_fields = ("good_arrive","bad_arrive") if is_reject else ("good_arrive",)
+            arrived = [event(r, sum(num(r,k) for k in arrive_fields), *arrive_fields) for r in iom_month]
+            right = [event(r, num(r, "good_actual") + num(r, "bad_actual"), "good_actual","bad_actual") for r in iom_month]
             key = (*base_sales_key, "in_wh")
             left = left_all
             summary.append(compare(rule, "FMS 对 IOM 到货量", left, arrived, key, diffs))
             mes_lines = [{**r, "doc": r["mes_doc"], "line": r["mes_line"]} for r in right]
-            mes_right = [event(r, num(r, "qty")) for r in mes]
+            mes_right = [event(r, num(r, "qty"), "qty") for r in mes]
             summary.append(compare(rule, "IOM 实际正残合计对 MES 页面", mes_lines, mes_right, key, diffs))
             context[rule] = {"iom_actual_good": total(iom_month, "good_actual"),
                              "iom_actual_bad": total(iom_month, "bad_actual"),
                              "iom_arrive_good": total(iom_month, "good_arrive"),
-                             "iom_arrive_bad": total(iom_month, "bad_arrive"),
+                             "iom_arrive_bad": total(iom_month, "bad_arrive") if is_reject else None,
                              "MES状态": dict(Counter(r["status"] for r in mes)),
                              "IOM状态": dict(Counter(r["status"] for r in iom_month))}
         else:
             iom = read(out, "iom_damage")
             allowed = ("14", "3", "6", "13")
             def normalized_damage(row):
-                return event(row, num(row, "good_actual") + num(row, "bad_actual"))
+                return event(row, num(row, "good_actual") + num(row, "bad_actual"), "good_actual","bad_actual")
             left = [r for r in left_all if r["source_reason"] == "55"]
             right = [normalized_damage(r) for r in iom
                      if r["reason"] == "55" and r["status"] in allowed and by_month(r, month, "billing_time")]
@@ -251,7 +265,7 @@ def reconcile(out, month):
             arrived = [normalized_damage(r) for r in iom if r["reason"] == "55" and r["status"] in allowed and by_month(r, month)]
             summary.append(compare(rule, "理由55到货归期校验", left, arrived, (*key, "event_date"), diffs))
             exception_rows = [normalized_damage(r) for r in iom if r["reason"] == "56" and by_month(r, month, "billing_time")]
-            adjacent_fms = [event(r, num(r, "qty")) for r in read(out, "fms_sales_damage_adjacent")
+            adjacent_fms = [event(r, num(r, "qty"), "qty") for r in read(out, "fms_sales_damage_adjacent")
                             if r["source_reason"] == "55"]
             by_arrival = group(adjacent_fms, (*key, "event_date"))
             crossing_rows = []
@@ -268,7 +282,7 @@ def reconcile(out, month):
 
             write(out, "damage_56_excluded", exception_rows,
                   ("doc", "line", "event_date", "billing_time", "external_order_id", "in_wh", "owner",
-                   "material", "unit", "good_actual", "bad_actual", "status", "reason", "qty"))
+                   "material", "unit", "good_actual", "bad_actual", "status", "reason", "qty", "missing_qty"))
             write(out, "damage_cross_period", crossing_rows,
                   ("doc", "line", "event_date", "billing_time", "external_order_id", "in_wh", "owner",
                    "material", "unit", "good_actual", "bad_actual", "status", "reason", "matching_fms_ids",
@@ -284,6 +298,8 @@ def reconcile(out, month):
         summary.append(compare(rule, "主核对", left, right, key, diffs))
         record_dimensions(rule, left, right, "in_wh" if rule == "S05" else "factory")
 
+    from check_summaries import sales_report
+    sales_report(month,summary,diffs,out)
     write(out, "results", summary)
     write(out, "factory_warehouse_rollup", scopes,
           ("rule", "dimension", "code", "fms_rows", "business_rows", "fms_qty", "business_qty", "fms_minus_business"))

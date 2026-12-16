@@ -3,11 +3,14 @@ import argparse
 import csv
 import json
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal as D
 from pathlib import Path
 
+from openpyxl import Workbook
+
 from reconciliation_db import connect
+from reporting import Report, NUMBER, decimal, status, style_table
 
 
 def dump(name, value):
@@ -18,7 +21,8 @@ def fetch():
     queries = {
         'fms': """SELECT r.business_code,r.warehouse_code,d.material_code,
           CASE WHEN r.psi_group_type IN (801,804) THEN 'in' ELSE 'out' END direction,
-          SUM(d.num) qty,SUM(d.production_tax_cost) amount,
+          CASE WHEN COUNT(d.num)=COUNT(*) THEN SUM(d.num) END qty,
+          CASE WHEN COUNT(d.production_tax_cost)=COUNT(*) THEN SUM(d.production_tax_cost) END amount,
           MIN(r.create_time) first_sync,MAX(r.update_time) last_sync,COUNT(*) n
           FROM fms_cost.psi_factory_product_business_record r
           JOIN fms_cost.psi_factory_product_business_record_detail d ON d.record_id=r.record_id
@@ -47,6 +51,61 @@ def fetch():
             print(name, len(rows), flush=True)
 
 
+def add_value(group, col, value):
+    if value is None:
+        group[col] = None
+    elif group[col] is not None:
+        group[col] += value
+
+
+def report_results(rows):
+    labels = {"in":"P01 完工入库","out":"P02 领料出库"}
+    reasons = {"finance_only":"仅财务有记录", "fms_only":"仅 FMS 有记录", "both_quantity_diff":"数量不等",
+               "same_qty_amount_diff":"数量一致，金额超差", "missing_qty":"缺数量", "missing_amount":"缺单价或金额",
+               "missing_dimension":"单号、仓库或物料缺失"}
+    period = str(START) if END == START+timedelta(days=1) else f"{START} 至 {END - timedelta(days=1)}"
+    report = Report(f"{period}  生产日志核对",
+                    "按单号、仓库、物料逐组核对。数量按基本单位逐组比较，合计仅供勾稽。金额只比双方数量一致且金额齐全的组合，逐组差额绝对值超过 0.01 元记差异。")
+    wb = Workbook()
+    wb.active.title = "核对总览"
+    detail = wb.create_sheet("差异与待核")
+    detail.append(["核对项","原因","单号","仓库","物料","财务数量","FMS数量","数量差","财务金额","FMS金额","财务－FMS（元）"])
+    for r in rows:
+        if r["category"] not in reasons:
+            continue
+        values = []
+        for field in ("qty","amount"):
+            a,b = (r[s+"_"+field] if r[s+"_rows"] else None for s in ("finance","fms"))
+            values.extend([a,b,a-b if None not in (a,b) and r["category"] != "missing_dimension" else None])
+        detail.append([labels[r["direction"]],reasons[r["category"]],str(r["business_code"] or ""),r["warehouse"],r["material"],*values])
+    style_table(detail,[20,26,29,14,26,20,20,17,20,20,19],freeze=2,formats={i:NUMBER for i in range(6,12)})
+    for direction, name in labels.items():
+        group = [r for r in rows if r["direction"] == direction]
+        for field, metric in (("qty","数量"), ("amount","金额")):
+            valid = {"matched_within_cent","same_qty_amount_diff"}
+            if field == "qty":
+                valid.update(("both_quantity_diff","missing_amount"))
+            comparable = [r for r in group if r["category"] in valid]
+            errors = [r for r in comparable if r["category"] == ("both_quantity_diff" if field == "qty" else "same_qty_amount_diff")]
+            pending = [r for r in group if r["category"] not in valid]
+            missing = sum(r["category"].startswith("missing") for r in pending)
+            left,right = (sum(r[side+"_"+field] for r in comparable) if comparable else None for side in ("finance","fms"))
+            result = status(len(comparable), len(errors), len(pending), missing)
+            note = f"可比 {len(comparable):,} 组，差异 {len(errors)} 组，待核 {len(pending)} 组"
+            if errors or pending:
+                sample = (errors or pending)[0]
+                note += f"。{reasons[sample['category']]}，见 {sample['business_code'] or sample['material']}"
+            report.add(f"{name} · {metric}",result,"财务 / FMS",left,right,left-right if comparable else None,
+                       note, "差异与待核" if pending or errors else "all_documents.csv")
+    for item, step in (("生产凭证","按有效策略复算并核对凭证分录。"),("委外加工费","按完工明细和委托方核对委外报价。"),
+                       ("投入与完工","按完整费用期间比较领料、人工、制费及委外费用。")):
+        report.add(item,"未执行",note=step)
+    report.excel(wb.active)
+    report.markdown(OUT/"核对摘要.md")
+    wb.save(OUT/"生产日志核对.xlsx")
+    print(report.headline(), OUT/"生产日志核对.xlsx")
+
+
 def analyze():
     data = {name: json.loads((OUT / (name + '.json')).read_text(encoding='utf-8'))
             for name in ['fms', 'finance_in', 'finance_out']}
@@ -55,14 +114,19 @@ def analyze():
                              'finance_rows': 0, 'fms_rows': 0})
     for x in data['fms']:
         v = a[(x['direction'], x['business_code'], x['warehouse_code'], x['material_code'])]
-        v['fms_qty'] += D(x['qty']); v['fms_amount'] += D(x['amount']); v['fms_rows'] += 1
+        add_value(v,'fms_qty',decimal(x['qty']))
+        add_value(v,'fms_amount',decimal(x['amount']))
+        v['fms_rows'] += 1
     for name, direction in [('finance_in', 'in'), ('finance_out', 'out')]:
         for x in data[name]:
             v = a[(direction, x['business_code'], x['warehouse_code'], x['material_code'])]
-            qty = D(x['base_qty'] or 0) if direction == 'out' else D(x['qty'])
-            price = D(x['cost_price'] or '0')
-            v['finance_qty'] += qty; v['finance_amount'] += qty * price; v['finance_rows'] += 1
-            v['finance_base_qty'] += D(x.get('base_qty') or 0)
+            qty = decimal(x['base_qty'] if direction == 'out' else x['qty'])
+            price = decimal(x['cost_price'])
+            add_value(v,'finance_qty',qty)
+            add_value(v,'finance_amount',qty*price if None not in (qty,price) else None)
+            v['finance_rows'] += 1
+            if direction == "out":
+                add_value(v,'finance_base_qty',qty)
     summary = defaultdict(lambda: {'count': 0, 'fms_qty': D(0), 'finance_qty': D(0),
                                    'fms_amount': D(0), 'finance_amount': D(0), 'signed_net': D(0)})
     rows = []
@@ -72,32 +136,41 @@ def analyze():
             category = 'finance_only'
         elif not v['finance_rows']:
             category = 'fms_only'
+        elif not all((doc,wh,material)):
+            category = 'missing_dimension'
+        elif None in (v['fms_qty'],v['finance_qty']):
+            category = 'missing_qty'
         elif v['fms_qty'] != v['finance_qty']:
             category = 'both_quantity_diff'
+        elif None in (v['fms_amount'],v['finance_amount']):
+            category = 'missing_amount'
         elif abs(v['fms_amount'] - v['finance_amount']) > D('.01'):
             category = 'same_qty_amount_diff'
         else:
             category = 'matched_within_cent'
-        delta = v['finance_amount'] - v['fms_amount']
-        signed = delta if direction == 'out' else -delta
+        for side in ("finance","fms"):
+            if not v[side+"_rows"]:
+                v[side+"_qty"] = v[side+"_amount"] = None
+        delta = None if None in (v['finance_amount'],v['fms_amount']) or category=="missing_dimension" else v['finance_amount'] - v['fms_amount']
+        signed = delta if direction == 'out' or delta is None else -delta
         s = summary[(direction, category)]; s['count'] += 1
-        for col in ['fms_qty', 'finance_qty', 'fms_amount', 'finance_amount']: s[col] += v[col]
-        s['signed_net'] += signed
+        for col in ['fms_qty', 'finance_qty', 'fms_amount', 'finance_amount']:
+            add_value(s,col,v[col])
+        add_value(s,'signed_net',signed)
         row = {'direction': direction, 'category': category, 'business_code': doc,
                'warehouse': wh, 'material': material, **v, 'finance_minus_fms': delta,
                'signed_net': signed}
         rows.append(row)
-    rows.sort(key=lambda x: abs(x['signed_net']), reverse=True)
+    rows.sort(key=lambda x: abs(x['signed_net'] or 0), reverse=True)
     cols = list(dict.fromkeys(k for row in rows for k in row))
     for name, selection in [('all_documents', rows),
                             ('common_amount_errors', [r for r in rows if r['category']=='same_qty_amount_diff']),
-                            ('quantity_or_missing', [r for r in rows if r['category'] in ['finance_only','fms_only','both_quantity_diff']])]:
+                            ('quantity_or_missing', [r for r in rows if r['category'] in ['finance_only','fms_only','both_quantity_diff','missing_dimension','missing_amount','missing_qty']])]:
         with (OUT / (name + '.csv')).open('w', newline='', encoding='utf-8-sig') as f:
             w = csv.DictWriter(f, fieldnames=cols); w.writeheader(); w.writerows(selection)
     printable = [{'direction': k[0], 'category': k[1], **v} for k,v in summary.items()]
     dump('summary', printable)
-    print(json.dumps(printable, ensure_ascii=False, default=str, indent=2))
-    print('TOP_COMMON', json.dumps([r for r in rows if r['category']=='same_qty_amount_diff'][:12], ensure_ascii=False, default=str))
+    report_results(rows)
 
 
 if __name__ == '__main__':

@@ -152,3 +152,7 @@ if __name__ == '__main__':
     HERE.mkdir(parents=True, exist_ok=True)
     with connect() as conn, conn.cursor() as cursor:
         run(cursor)
+    from reporting import extraction_note
+    extraction_note(args.out, "生产凭证", args.month,
+                    f"账套 5，组织 {ORG}，账簿 {BOOK}，会计期间 {FISCAL_PERIOD}。",
+                    "按生效策略和完整合推批次复算金额，逐项对照实际分录的借贷方向、科目和维度。")

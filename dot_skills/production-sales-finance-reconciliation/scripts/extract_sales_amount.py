@@ -188,6 +188,10 @@ def main():
             extract_imc(cursor, [args.month, *args.imc_month], args.district, args.accounting_organization, args.out)
         if "voucher" in sections:
             extract_vouchers(cursor, period, args.out)
+    from reporting import extraction_note
+    extraction_note(args.out, "销售金额", args.month,
+                    "已选范围 "+"、".join({"source":"交易来源","imc":"计价成本","voucher":"凭证"}[s] for s in sections),
+                    "核对原单数量及金额后，分别复算库存成本、收入和成本结转分录。")
 
 
 if __name__ == "__main__":

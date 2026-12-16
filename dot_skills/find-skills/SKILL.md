@@ -1,8 +1,8 @@
 ---
 name: find-skills
 version: 1.0.5
-description: "Do NOT invoke this skill as a routine first step. Do NOT invoke when any installed skill (see the available skills list) can handle the task, or when general capabilities (writing, coding, analysis, translation, web search) suffice. Invoke ONLY in two cases: (1) the user explicitly asks to find, install, or browse skills / the skill marketplace; (2) no installed skill fits AND the task very likely needs a dedicated skill to be done well (e.g. a specialized file format, a vertical platform workflow). Searches the official QwenWork marketplace, the skills.sh community library, and enterprise skill markets (if available via MCP)."
-description_zh: 不要把本技能当作常规第一步调用。已安装技能（见可用技能列表）能覆盖任务，或通用能力（写作、编码、分析、翻译、联网搜索）就能完成时，一律不要调用。仅两种情况调用：（1）用户显式要求查找/安装/浏览技能或技能市场；（2）本地没有合适技能，且任务大概率必须依靠专用技能才能做好（如特定文件格式处理、垂直平台操作）。搜索范围覆盖官方市场、skills.sh 社区库与企业技能市场（若通过 MCP 可用）。
+description: "用于搜寻、浏览或安装技能市场中的 Skill，或在本机缺少完成任务必需的专用能力时查找候选。"
+description_zh: "用于搜寻、浏览或安装技能市场中的 Skill，或在本机缺少完成任务必需的专用能力时查找候选。"
 ---
 
 # Find Skills
@@ -11,20 +11,9 @@ This is a unified skill discovery & installation orchestration skill. It searche
 
 > **CORE PRINCIPLE**: Every invocation of this skill MUST search both the official marketplace AND skills.sh community. Additionally, if any Enterprise Skill Market MCP is available and exposes a `searchSkills` (or similar skill search) tool, it MUST also be searched. These are independent channels with different coverage — the marketplace offers curated quality skills, skills.sh covers niche domains and newer tools, and the enterprise source provides organization-specific curated skills. Searching only one mandatory source is an incomplete search. Do not present results to the user until all applicable sources have been queried.
 
-## Priority: Search First, Then Execute
+## Scope
 
-> **CRITICAL**: When the user requests help with a specialized task, you MUST search for available skills FIRST before attempting to handle the task directly with your general capabilities.
-
-The correct behavior is:
-1. User asks for help with a task (e.g., "help me deploy this", "review my code", "analyze this data")
-2. **FIRST**: Search for relevant skills — execute BOTH mandatory searches: ① official marketplace search ② `npx skills find` on skills.sh
-3. Present results from all available sources to user via `AskUserQuestion`
-4. Install the chosen skill
-5. **THEN**: Use the installed skill to fulfill the user's original request
-
-Do NOT skip steps 2-4 and jump directly to attempting the task yourself. Specialized skills provide better, more reliable results than general-purpose handling.
-
----
+Search on a marketplace discovery or installation request, or when a required specialist capability is missing. Use installed skills directly for ordinary work. A request to inspect or edit existing skills is local maintenance.
 
 ## Before You Begin: User Confirmation Rule
 
@@ -39,24 +28,6 @@ DO NOT skip this step. DO NOT assume the user wants to install anything automati
 1. Search — collect results from all sources
 2. **MANDATORY**: Call `AskUserQuestion` tool — list each found skill as an option with name, description, and source. Let the user select which one(s) to install.
 3. Only after user explicitly selects via `AskUserQuestion` — call the corresponding install tool
-
----
-
-## When to Use This Skill
-
-Use this skill when the user:
-
-- Asks for help with ANY specialized task that might have a dedicated skill (deployment, review, analysis, testing, documentation, etc.)
-- Asks "how do I do X" where X might be a common task with an existing skill
-- Says "find a skill for X" or "is there a skill for X"
-- Asks "can you do X" where X is a specialized capability
-- Expresses interest in extending agent capabilities
-- Wants to search for tools, templates, or workflows
-- Mentions they wish they had help with a specific domain (design, testing, deployment, etc.)
-- Asks about the skill marketplace
-- Wants to browse or discover available capabilities
-
-> **Remember**: If the user's request involves a domain-specific task and you are not sure whether a specialized skill exists, ALWAYS search first. It is better to search and find nothing than to skip searching and provide a suboptimal general-purpose response.
 
 ---
 

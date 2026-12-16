@@ -1,8 +1,8 @@
 ---
 name: vm-error-recovery
 version: 1.0.0
-description: "Diagnose and guide users through secure workspace startup errors with actionable recovery steps. Use when users report startup failures, connection issues, download problems, or any secure workspace related errors in QoderWork."
-description_zh: "诊断并引导用户自行修复安全工作环境准备错误。当用户提到安全工作环境启动失败、无法连接、下载出错或任何安全工作环境相关异常时使用。"
+description: "排查 QoderWork 安全工作区启动、下载或连接失败。"
+description_zh: "排查 QoderWork 安全工作区启动、下载或连接失败。"
 ---
 
 # Secure Workspace Error Recovery

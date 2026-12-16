@@ -1,3 +1,4 @@
-display_name: 对账技能
-short_description: 运行采购入库、其他入库、其他出库核对并排查差异单号
-default_prompt: 用这个技能执行采购入库、其他入库、其他出库核对，或排查指定差异单号
+interface:
+  display_name: "FMS 与 IOM 对账"
+  short_description: "按月逐单核对集团六类业务，定位差异并输出 Excel"
+  default_prompt: "用 $reconcile-skill 按指定月份逐单核对集团六类 FMS 和 IOM 数量，输出差异原因、处理清单与 Excel。"

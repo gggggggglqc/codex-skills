@@ -2,7 +2,7 @@
 
 **核心数据**　完工及领料的财务明细、FMS 日志和凭证。核对范围只做进销存财务单据（FMS 生产日志）↔ 财务单据明细（完工 `finance_finish_job`、领料 `finance_take_material_detail`）；完工入库单/领料出库单（`finish_job_stock_order`、`take_material_stock_order`）属于 FMS 上游业务单据，IMC 区域核算 57/166 与财务单据覆盖范围不同、不能逐键比对，均不纳入核对、不取数。单独核 FMS 委外加工费与财务委外加工明细。另核完工减领料及人工、制造、委外费用。
 
-**必要维度**　账务日期、工厂／仓库、原单号、来源明细 ID、物料、单位、日志分组。IMC 领料按可比的区域物料粒度复核。
+**必要维度**　账务日期、工厂／仓库、原单号、来源明细 ID、物料、单位、日志分组。
 
 1. P01 取 801 普通完工及 804 委外完工，P02 取 802 倒冲。2026-12-01 起 FMS 生产日志改由财务单生成：801／804 取自 `finance_finish_job`（按单内 `produce_type` 10→801、20→804），802 取自 `finance_take_material` 及子表。实现上全部领料统一写 802（TAKE_MATERIAL_STOCK）、`take_material_order_type` 强制 BACK_FLUSH，已删除按 `take_material_stock_order.order_type` 5／1 拆分 802／803 的旧分支，切换后不再产生 803（2026-11-25～30 实测 801=872、802=9333、804=6、803=0）。切换前的期间仍按业务单来源核对，先验证目标期实际来源再执行。
 2. 财务完工用 `finance_finish_job.arrive_num × cost_price`，按财务完工 ID。财务领料金额按子行 `base_unit_apply_num × cost_price`（与 FMS `production_tax_cost` 同式），按行 ID 去重，账务时间取财务领料头。明细匹配只允许唯一键，不得按模糊组合归并。新来源下 FMS 802 的 `business_code` 为 `finance_take_material_id`，`source_order_id` 为 `take_material_order_id`；子行 `num` 取申请数量（基本单位，等于财务 `base_unit_apply_num`），单价取财务子行 `cost_price`。与财务对数时两边同取申请数量（基本单位）：FMS `num` ↔ 财务 `base_unit_apply_num`。2026-12-02 重建后实测 FMS 802 与财务领料子行逐键一致（39,635 单／142,819 行，2,616 个物料全部相符，数量合计 100,420,959.789710）；金额 FMS `production_tax_cost` 合计 35,189,351.877571，与财务 `base_unit_apply_num × cost_price` 一致。生产单位字段（`pro_unit_apply_num`／`pro_unit_real_num`，合计 104,471,998.437750）不参与本核对，且工作簿与汇报不得以对比行、换算行、换算页、备注等任何形式输出生产单位口径（不得出现 104,471,998.437750、4,051,038.65 或“基本↔生产单位换算”字样）；基本单位≠生产单位的有 16 个物料（差 4,051,038.648040），再按生产单位对比只会形成虚假差异。物料档案按工厂＋物料关联并验证有效行。共同业务对齐单据和物料，再追溯财务展开半成品的收发量及工厂生产价／区域领用价。

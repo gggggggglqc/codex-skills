@@ -174,7 +174,10 @@ def main():
     parser.add_argument("--warehouse")
     parser.add_argument("--material")
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--json-only", action="store_true", help="跳过同名 Excel 工作簿")
     args = parser.parse_args()
+    if args.out.suffix.lower() == ".xlsx":
+        parser.error("--out 请指定 JSON 文件，工作簿自动另存")
     current = date.fromisoformat(args.month + "-01")
     previous = (current - timedelta(days=1)).replace(day=1)
     try:
@@ -183,9 +186,13 @@ def main():
     except pymysql.MySQLError as error:
         raise SystemExit(f"成本环比取数失败，MySQL 错误码 {error.args[0]}") from None
     result = calculate((previous, current), roots, children)
+    result["filters"] = {"工厂": args.factory, "完工仓": args.warehouse, "成品": args.material}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("w", encoding="utf-8") as output:
         json.dump(result, output, ensure_ascii=False, default=str, indent=2)
+    if not args.json_only:
+        from production_cost_report import render
+        render(result, args.out.with_suffix(".xlsx"))
 
 
 if __name__ == "__main__":

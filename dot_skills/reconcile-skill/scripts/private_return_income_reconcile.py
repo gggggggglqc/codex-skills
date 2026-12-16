@@ -203,13 +203,23 @@ def build_summary_rows(left_summary: Dict[SUMMARY_KEY, Decimal], right_summary: 
 def fetch_left_detail(conn, start_time: str, end_time: str, pairs: Sequence[Tuple[str, str]], batch_size: int) -> Dict[DETAIL_KEY, Decimal]:
     return get_fms_dataset(conn, sys.modules[__name__], "return_income", start_time, end_time).detail(pairs)
 
-def fetch_right_detail(conn, start_time: str, end_time: str, pairs: Sequence[Tuple[str, str]], batch_size: int) -> Dict[DETAIL_KEY, Decimal]:
+def iom_detail_sql(by_warehouse=False):
+    """两种核对模式共用单据范围。逐仓模式保留空数量。"""
+    expr = (
+        "a.arrive_num + a.arrive_imperfect_num"
+    )
+    dimensions = ""
+    quantity = f"SUM({expr})"
+    if by_warehouse:
+        dimensions = "COALESCE(b.warehouse_code,'') AS warehouse_code, 'in' AS direction, "
+        quantity = f"CASE WHEN COUNT({expr})<COUNT(*) THEN NULL ELSE SUM({expr}) END"
     status_placeholders = ", ".join(["%s"] * len(ORDER_STATUSES))
     base_sql = (
         "SELECT "
         "a.return_order_id AS business_code, "
         "a.goods_code AS goods_code, "
-        "SUM(a.arrive_num + a.arrive_imperfect_num) AS total_num "
+        + dimensions
+        + f"{quantity} AS total_num "
         "FROM erp_iom.return_order_detail a "
         "LEFT JOIN erp_iom.return_order b ON a.return_order_id = b.return_order_id "
         "LEFT JOIN oms_product.warehouse scope_wh ON b.warehouse_code = scope_wh.warehouse_code "
@@ -217,7 +227,11 @@ def fetch_right_detail(conn, start_time: str, end_time: str, pairs: Sequence[Tup
         f"AND ({group_warehouse('scope_wh')}) "
         f"AND b.order_status IN ({status_placeholders}) "
     )
+    return base_sql
 
+
+def fetch_right_detail(conn, start_time: str, end_time: str, pairs: Sequence[Tuple[str, str]], batch_size: int) -> Dict[DETAIL_KEY, Decimal]:
+    base_sql = iom_detail_sql()
     result: Dict[DETAIL_KEY, Decimal] = {}
     with conn.cursor() as cursor:
         for batch in chunked(list(pairs), batch_size):

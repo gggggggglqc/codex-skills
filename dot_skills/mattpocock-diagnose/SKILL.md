@@ -1,6 +1,6 @@
 ---
 name: mattpocock-diagnose
-description: Disciplined diagnosis loop for hard bugs and performance regressions. Reproduce → minimise → hypothesise → instrument → fix → regression-test. Use when user says "diagnose this" / "debug this", reports a bug, says something is broken/throwing/failing, or describes a performance regression.
+description: "Use for the original Matt Pocock /diagnose workflow, especially bug investigations with a post-mortem."
 ---
 
 > Imported from mattpocock/skills. Original command: `/diagnose`. Local skill name: `mattpocock-diagnose`.

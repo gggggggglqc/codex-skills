@@ -1,6 +1,6 @@
 interface:
-  display_name: "T+1科目费用核对"
-  short_description: "按上中下游与折汇口径核对T+1科目费用"
-  default_prompt: "Use $t1-subject-cost-reconciliation to reconcile a T+1 subject cost for a target month and department."
+  display_name: "T+1 科目费用核对"
+  short_description: "按月与科目核对 FMS、数仓中表及分摊结果，支持部门和折汇分析"
+  default_prompt: "用 $t1-subject-cost-reconciliation 核对指定月份和科目的费用差异。"
 policy:
   allow_implicit_invocation: true

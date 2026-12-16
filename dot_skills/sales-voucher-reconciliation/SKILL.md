@@ -1,6 +1,6 @@
 ---
 name: sales-voucher-reconciliation
-description: 核对 FMS 销售业务日志与收入凭证，以及商贸采购业务与集团核算账套库存商品凭证。用于销售凭证核对、采购凭证核对、进销存与凭证科目核对、库存商品_耗材或库存商品_产成品_发货金额核对。每次执行由用户输入月份；销售默认剔除京东自营，采购按用户确认的分组、子单不含税金额与科目借方对应关系核对。
+description: "按月核对 FMS 销售业务日志与收入凭证，或商贸采购与集团核算账套库存商品凭证（耗材、产成品发货）。"
 ---
 
 # FMS 销售、采购业务与凭证科目发生额核对
@@ -96,26 +96,28 @@ description: 核对 FMS 销售业务日志与收入凭证，以及商贸采购�
 
 ## 脚本位置
 
-`/Users/liuqingchen/.qoderwork/skills/sales-voucher-reconciliation/scripts/reconcile.py`
+`scripts/reconcile.py`
 
 ## 常用执行命令
+
+从本技能目录运行，示例月份替换为用户指定月份。文件输出指向本次工作目录。
 
 ### 按月核对（全量店铺）
 
 ```bash
-python /Users/liuqingchen/.qoderwork/skills/sales-voucher-reconciliation/scripts/reconcile.py 2026-04
+python3 scripts/reconcile.py 2026-04
 ```
 
 ### 按月核对（指定店铺）
 
 ```bash
-python /Users/liuqingchen/.qoderwork/skills/sales-voucher-reconciliation/scripts/reconcile.py 2026-04 --shop SH028
+python3 scripts/reconcile.py 2026-04 --shop SH028
 ```
 
 ### 输出到文件
 
 ```bash
-python /Users/liuqingchen/.qoderwork/skills/sales-voucher-reconciliation/scripts/reconcile.py 2026-04 --shop SH028 > result.json
+python3 scripts/reconcile.py 2026-04 --shop SH028 > "/path/to/result.json"
 ```
 
 ## 输出字段说明

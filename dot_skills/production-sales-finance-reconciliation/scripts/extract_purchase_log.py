@@ -125,6 +125,11 @@ def main():
                 """, (*warehouses, *period))
         extract(cursor, wms_cursor, 601, warehouses, period, args.out, wms_month)
         extract(cursor, None, 602, warehouses, period, args.out, [])
+    from reporting import extraction_note
+    extraction_note(args.out, "采购日志 601、602", args.month,
+                    "仓库 "+"、".join(warehouses)+"。导出含回联的跨期记录。",
+                    "先核审核日期和实际收退数量，再按来源行、税率、成本和凭证分别核对。",
+                    "WMS 财审取数" if args.skip_wms else "")
 
 
 if __name__ == "__main__":

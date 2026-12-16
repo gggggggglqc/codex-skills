@@ -72,10 +72,15 @@ def calculate(ledger, stock, periods, balances, flows):
         return {**totals, "status": "会计期间或空维度余额行缺失／不唯一"}
     balance = balances[0]
     closed = periods[0]["close_account_status"] == 1
+    prefix = "end_" if closed else "start_"
+    if any(balance[prefix+k] is None for k in ("debit","credit")):
+        return {**totals, "status": "总账借方或贷方余额缺失"}
     if closed:
         net = balance["end_debit"] - balance["end_credit"]
     else:
-        posted = sum((r["debit"] or 0) - (r["credit"] or 0) for r in flows if r["voucher_status"] == 3)
+        if not flows or any(None in (r["debit"],r["credit"]) for r in flows if r["voucher_status"] == 3):
+            return {**totals, "status": "未结账且凭证或过账金额缺失，保留期初待核"}
+        posted = sum(r["debit"] - r["credit"] for r in flows if r["voucher_status"] == 3)
         net = balance["start_debit"] - balance["start_credit"] + posted
     return {
         **totals, "ledger_mode": "正式期末" if closed else "期初＋过账分录暂算",
@@ -95,5 +100,8 @@ if __name__ == "__main__":
     with connect() as conn, conn.cursor() as cursor:
         results = calculate(*fetch(cursor, args.month, args.district, args.org, args.book, args.fiscal_period))
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps({"month": args.month, "district": args.district, **results}, ensure_ascii=False, default=str, indent=2),
-                        encoding="utf-8")
+    from check_summaries import inventory_report
+    data = {"month":args.month, "district":args.district, "org":args.org, "book":args.book,
+            "fiscal_period":args.fiscal_period, **results}
+    args.out.write_text(json.dumps(data, ensure_ascii=False, default=str, indent=2), encoding="utf-8")
+    inventory_report(data, args.out)

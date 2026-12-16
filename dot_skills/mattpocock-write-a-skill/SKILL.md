@@ -1,6 +1,6 @@
 ---
 name: mattpocock-write-a-skill
-description: Create new agent skills with proper structure, progressive disclosure, and bundled resources. Use when user wants to create, write, or build a new skill.
+description: "Use for authoring an agent skill following Matt Pocock's conventions for structure and bundled resources."
 ---
 
 > Imported from mattpocock/skills. Original command: `/write-a-skill`. Local skill name: `mattpocock-write-a-skill`.

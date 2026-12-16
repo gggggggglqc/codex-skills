@@ -196,7 +196,7 @@ def group_rows(rows, keys):
 
 
 def total(rows, suppress=False):
-    if suppress or not rows:
+    if suppress or not rows or any(row['issue'] for row in rows):
         return None
     return sum((Decimal(str(row['metric'])) for row in rows if not row['issue']), Decimal(0))
 
@@ -321,7 +321,7 @@ def main():
                               'diff', 'diff_2dp', 'status', 'issues')
                     write_csv(args.output / f'rule{rule}.csv', rows, fields)
                     counts = dict(Counter(row['status'] for row in rows))
-                    state = ('NO_DATA' if not left_rows and not right_rows else
+                    state = ('NO_DATA' if not rows else
                              'NEEDS_REVIEW' if set(counts) - {'MATCH'} else 'OK')
                     summary['rules'].append({
                         'rule': rule, 'state': state, 'left_rows': len(left_rows), 'right_rows': len(right_rows),
@@ -337,6 +337,8 @@ def main():
         failed = True
     (args.output / 'summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2, default=str) + '\n',
                                              encoding='utf-8')
+    from check_summaries import factory_report
+    factory_report(summary, args.output)
     print(f"{args.output}\n技能版本：{version}")
     return int(failed)
 

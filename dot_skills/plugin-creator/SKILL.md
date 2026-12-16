@@ -1,8 +1,8 @@
 ---
 name: plugin-creator
 version: 1.7.1
-description: Create, customize, or modify QoderWork / QoderWork CN expert plugins. Use when the user wants to create a new plugin, customize an existing plugin, or edit a plugin's skills/commands.
-description_zh: 创建、定制或修改 QoderWork / QoderWork CN 专家套件。当用户想要创建新套件、定制已有套件或编辑套件内的技能/指令时使用。
+description: "创建、定制或修改 QoderWork 或 QoderWork CN 专家插件、命令和连接器配置时使用。"
+description_zh: "创建、定制或修改 QoderWork 或 QoderWork CN 专家插件、命令和连接器配置时使用。"
 ---
 
 # QoderWork / QoderWork CN Plugin Creator

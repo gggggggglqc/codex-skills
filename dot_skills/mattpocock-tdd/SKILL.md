@@ -1,6 +1,6 @@
 ---
 name: mattpocock-tdd
-description: Test-driven development. Use when the user wants to build features or fix bugs test-first, mentions "red-green-refactor", or wants integration tests.
+description: "Use for test-first development, red-green-refactor or test-driven fixes using integration tests."
 ---
 
 # Test-Driven Development

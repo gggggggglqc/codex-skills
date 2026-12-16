@@ -1,8 +1,8 @@
 ---
 name: install-skill-dependency
 version: 1.0.0
-description: Diagnose and fix missing dependencies, binaries, or runtime environments required by installed skills. Use when a skill fails due to missing resources, unresolved binaries, unavailable runtime dependencies, or when the user wants to proactively install all skill dependencies.
-description_zh: 诊断并修复已安装技能所需的缺失依赖、二进制文件或运行时环境。当技能因缺少资源、二进制文件未找到、运行时依赖不可用而失败时，或当用户希望主动安装所有技能依赖项时使用。
+description: "已安装的 Skill 因缺少运行时、依赖库或命令无法执行，或用户要求安装技能依赖时使用。"
+description_zh: "已安装的 Skill 因缺少运行时、依赖库或命令无法执行，或用户要求安装技能依赖时使用。"
 ---
 
 # Install Skill Dependencies

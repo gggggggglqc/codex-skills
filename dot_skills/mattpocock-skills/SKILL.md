@@ -1,6 +1,6 @@
 ---
 name: mattpocock-skills
-description: Use when the user asks about Matt Pocock skills, wants their installed inventory, or asks which Matt Pocock workflow fits a task.
+description: "Use to list installed Matt Pocock skills or choose a Matt Pocock workflow for a task."
 ---
 
 # Matt Pocock skills

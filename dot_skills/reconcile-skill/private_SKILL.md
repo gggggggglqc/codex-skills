@@ -1,6 +1,7 @@
 ---
 name: reconcile-skill
-description: 用于执行 FMS 与 IOM 的采购入库、其他入库、其他出库、退货应收、无单退货入库、销售出库核对。当用户提到按时间范围核对、FMS/IOM 对账、排查差异单号、发送核对结果时使用。
+description: "集团六类单据 FMS 与 IOM 数量核对，支持月末逐单、快速复核、单项重跑、差异定位与 Excel 输出。涵盖采购、其他出入库、退货应收、无单退货和销售出库。"
+version: 1.1.0
 ---
 
 # 对账技能
@@ -14,14 +15,27 @@ description: 用于执行 FMS 与 IOM 的采购入库、其他入库、其他出
 5. 无单退货入库单核对
 6. 销售出库核对
 
-技能目录：
-`C:\Users\lqc\.codex\skills\reconcile-skill`
+## 集团六类整月核对
 
-Python 路径：
-`C:\Users\lqc\AppData\Local\Python\bin\python.exe`
+用户要求「集团六种单据」「六类核对」或月末核对时，默认采用 `all` 和 `full`。从本技能目录运行，使用 Python 3.9 及以上、PyMySQL 和 XlsxWriter。连接沿用本地 ERP 只读配置，不输出密码。每次新取数使用独立批次目录，保留历史结果。以下以 2026 年 11 月为例，实际使用用户指定的核算月和绝对路径。
 
-统一入口脚本：
-`C:\Users\lqc\.codex\skills\reconcile-skill\scripts\run_reconcile.py`
+```bash
+python3 scripts/run_reconcile.py all --month 2026-11 --output "/path/to/nov-batch"
+```
+
+- 以 `full` 下九页工作簿、六类汇总、明细和来源审计 CSV 为准。先读 `reconcile_overview.csv` 和 `batch.json`，核对范围、快照起止、来源记录数和补查状态。任一类型取数失败时不能沿用既有工作簿报告成功。
+- 在上面命令后加 `--resume` 补取失败或不完整的类型，`--refresh other_in` 只更新其他入库，再合并六类。只在同一批次同一账期下使用；要重查全部请另选批次目录。销售按日取数，可用 `--days 2` 调整批次大小。
+- 加 `--offline` 用校验过的已有快照复验，不访问数据库。快照无补查缓存时只能判定本期存在性，明确注明未补查。`--mode quick --offline` 复用完整批次，筛出汇总异常和来源待确认组合。快速模式首次取数仍需完整快照，不能以汇总一致作为全部逐单一致的依据。
+- 加 `--previous "/path/to/old-batch/full"` 可对同月、同模式、同版本结果逐键比较，输出 `批次变化.csv`。未再出现只说明当前批次无该项，仍要确认范围和数据变化。
+- 数量差按 FMS 减 IOM。汇总按仓库和商品，明细按类型、完整单号、商品、方向和仓库。两边合法零都保留，缺行在缺失侧留空、差额按存在侧带符号显示。空数量、来源冲突不计算差额。按组展示的来源异常已包含在明细数内。没有可比数据、缺少单侧和未执行均不能标记为通过。
+- 按单号、商品、方向及相反等额差异查找严格一对一的跨仓或跨类候选。保留原行，不自动抵销。跨期查到的主表或日志只作诊断，不改变当期结果。未匹配只说明指定来源表未找到，需复核应同步范围。按差异原因、仓库与业务类型汇总处理，汇总一致但有明细异常时单列说明。
+- 输出报告只在本地生成。各类型为独立一致性读事务，诊断补查在快照后执行。不得将快照或补查的原始数据打包进技能。
+
+## 单类型兼容入口
+
+从本技能目录用 Python 3 运行 `scripts/run_reconcile.py`，按所选类型转发。采购入库、其他入库、其他出库、退货应收、无单退货和销售出库依次对应 `purchase`、`other_in`、`other_out`、`return_income`、`no_order_return`、`sales_outbound`。先读公共过滤条件和所选类型章节。各类按同一业务时间段执行，保持各自取数时间字段。
+
+只要求核对时生成本地结果。发送需有明确目标与授权。
 
 ## 固定规则
 
@@ -34,7 +48,7 @@ Python 路径：
 - **代发仓**：采购入库、其他出入库和销售出库排除 `warehouse_use_type = 2`，但保留白名单 `WH0882, WH0388, WH0390, WH0237, WH0494, WH0979`。退货应收及无单退货不使用代发仓过滤，仍执行集团与跨境范围过滤。
 - **GBSA 销售**：普通 `102`、产销 `402` 中，OMS 状态为已发货（`inner_status = 10`）、OMS 和 FMS 出库仓均为空、FMS 实发数量为零且 IOM 无已完成发货单的记录不参与销售出库核对。有仓、有非零实发、数量为空、未确认状态或存在已完成发货单的记录按原规则核查。
 - **销售来源路由**：普通销售日志命中的工厂仓或产销组织路由至产销销售日志；仅有空店铺或未匹配组织不能据此判为产销。工厂生产发货、生产发货拒收、生产销退来源 `15、16、17` 不纳入本六类。
-- **其他入库**：IOM `order_type = 1` 且原因 `2、6、9` 归采购入库；其他入库排除这些记录。数量取实入正品加实入残品（`actual_num + defective_actual_num`），FMS 取日志明细 `num`。收货数 `arrive_num + arrive_defective_num` 用于排查到货与实入差异。
+- **其他入库**：IOM `order_type = 1` 且原因 `2、9` 归采购入库。原因 6 仅集团业务归采购，工厂业务归其他入库。数量取实入正品加实入残品（`actual_num + defective_actual_num`），FMS 取日志明细 `num`。收货数 `arrive_num + arrive_defective_num` 用于排查到货与实入差异。
 - **其他出库**：IOM `order_type = 1` 且 `reason = 13` 归采购核对。其他出库 `order_type = 18` 的数量为 `arrive_num + arrive_defective_num - actual_num - defective_actual_num`，其余类型取实出正品加实出残品。
 - **来源与数量**：相同单号、商品、方向在普通和产销来源的仓库、单位、数量分布一致时只计一次；分布或归属冲突、数量为空、仓库缺失按来源异常返回。合法零数量保留，负数按原值保留。
 - **退货应收未识别分组**：FMS 的 `167` / `436` 可能在创建满 30 天且状态为 `15、20、30` 时按 `actual_qty` 入账。当前 IOM 核对仅取到货状态 `40、50、60、70` 与到货数量；命中未识别分组的单边差异应注明口径差异并单独核实，不能直接认定为缺数。
@@ -43,8 +57,8 @@ Python 路径：
 
 | 核对类型 | IOM 单据、状态及特殊条件 | 数量字段 |
 |---|---|---|
-| 采购入库 | 入库类型为 `5`，或其他入库原因 `2、6、9`；另包含采购退货出库及其他出库原因 `13` | `PRK` 单取收货正品加残品；其他单取实际出入库正品加残品 |
-| 其他入库 | 入库类型 `1、2、3、7、8、9、10、11`，其他入库排除原因 `2、6、9` | 实入正品加残品 |
+| 采购入库 | 入库类型为 `5`，或其他入库原因 `2、9` 及集团自采 `6`；另包含采购退货出库及其他出库原因 `13` | `PRK` 单取收货正品加残品；其他单取实际出入库正品加残品 |
+| 其他入库 | 入库类型 `1、2、3、7、8、9、10、11`，排除原因 `2、9` 及集团自采 `6`，保留工厂自采 | 实入正品加残品 |
 | 其他出库 | 出库类型 `1、3、4、12、14、15、16、18`，其他出库排除原因 `13` | 实出正品加残品；类型 `18` 按上述差值公式 |
 | 退货应收入库 | `order_status in (40,50,60,70)` | `arrive_num + arrive_imperfect_num` |
 | 无单退货入库 | `status in (10,20,30,40)` | `arrive_num + arrive_defective_num` |
@@ -59,8 +73,7 @@ Python 路径：
 
 ### 输出位置
 
-- 所有结果文件默认输出到桌面：
-  `C:\Users\lqc\Desktop`
+- 单类型兼容入口默认输出到当前用户的桌面。指定位置时传 `--summary-output`、`--detail-output` 和 `--source-audit-output`，各类型使用独立路径。
 
 ### 仓库过滤规则
 
@@ -91,12 +104,12 @@ Python 路径：
 - 分组生命周期继续沿用各类型分组白名单；不采用全局取最新记录或累加所有关联状态。范围外补查只作诊断，不补进本次数量。
 - FMS 查询后的同一份本地快照同时生成汇总和下钻明细。大数据分批取数并使用临时 SQLite，Decimal 计算数量；汇总和明细之间不再次查询 FMS。
 - 每次额外生成 `*_detail_source_audit.csv`，包含重复或冲突判定、保留来源、两张来源表、原始日期/分组/仓库/单位/数量及原因。支持 `--source-audit-output` 指定路径。无异常也生成带表头的空文件。
-- 来源异常即使汇总数量抵消也必须出现在明细。当前仍先核对仓库+商品，再对差异和来源异常组合下钻；汇总一致不代表全部订单已逐单检查。
+- 来源异常即使汇总数量抵消也必须出现在明细。单类型兼容入口先核对仓库+商品，再对差异和来源异常组合下钻；汇总一致不代表全部订单已逐单检查。
 
 ## 采购入库核对
 
 脚本：
-`/Users/liuqingchen/.codex/skills/reconcile-skill/scripts/purchase_in_stock_reconcile.py`
+`scripts/purchase_in_stock_reconcile.py`
 
 规则：
 
@@ -120,7 +133,7 @@ Python 路径：
 ## 其他入库核对
 
 脚本：
-`C:\Users\lqc\.codex\skills\reconcile-skill\scripts\other_in_stock_reconcile.py`
+`scripts/other_in_stock_reconcile.py`
 
 规则：
 
@@ -140,7 +153,7 @@ Python 路径：
 ## 其他出库核对
 
 脚本：
-`C:\Users\lqc\.codex\skills\reconcile-skill\scripts\other_out_stock_reconcile.py`
+`scripts/other_out_stock_reconcile.py`
 
 规则：
 
@@ -160,7 +173,7 @@ Python 路径：
 ## 退货应收入库单核对
 
 脚本：
-`C:\Users\lqc\.codex\skills\reconcile-skill\scripts\return_income_reconcile.py`
+`scripts/return_income_reconcile.py`
 
 规则：
 
@@ -188,38 +201,38 @@ Python 路径：
 
 ### 用统一入口跑 3 月采购入库
 
-```powershell
-& 'C:\Users\lqc\AppData\Local\Python\bin\python.exe' C:\Users\lqc\.codex\skills\reconcile-skill\scripts\run_reconcile.py purchase --start-time '2026-03-01 00:00:00' --end-time '2026-03-31 23:59:59'
+```bash
+python3 scripts/run_reconcile.py purchase --start-time '2026-03-01 00:00:00' --end-time '2026-03-31 23:59:59'
 ```
 
 ### 跑 3 月采购入库
 
-```powershell
-& 'C:\Users\lqc\AppData\Local\Python\bin\python.exe' C:\Users\lqc\.codex\skills\reconcile-skill\scripts\purchase_in_stock_reconcile.py --start-time '2026-03-01 00:00:00' --end-time '2026-03-31 23:59:59'
+```bash
+python3 scripts/purchase_in_stock_reconcile.py --start-time '2026-03-01 00:00:00' --end-time '2026-03-31 23:59:59'
 ```
 
 ### 跑 3 月其他入库
 
-```powershell
-& 'C:\Users\lqc\AppData\Local\Python\bin\python.exe' C:\Users\lqc\.codex\skills\reconcile-skill\scripts\other_in_stock_reconcile.py --start-time '2026-03-01 00:00:00' --end-time '2026-03-31 23:59:59'
+```bash
+python3 scripts/other_in_stock_reconcile.py --start-time '2026-03-01 00:00:00' --end-time '2026-03-31 23:59:59'
 ```
 
 ### 跑 3 月其他出库
 
-```powershell
-& 'C:\Users\lqc\AppData\Local\Python\bin\python.exe' C:\Users\lqc\.codex\skills\reconcile-skill\scripts\other_out_stock_reconcile.py --start-time '2026-03-01 00:00:00' --end-time '2026-03-31 23:59:59'
+```bash
+python3 scripts/other_out_stock_reconcile.py --start-time '2026-03-01 00:00:00' --end-time '2026-03-31 23:59:59'
 ```
 
 ### 跑 3 月退货应收入库单
 
-```powershell
-& 'C:\Users\lqc\AppData\Local\Python\bin\python.exe' C:\Users\lqc\.codex\skills\reconcile-skill\scripts\return_income_reconcile.py --start-time '2026-03-01 00:00:00' --end-time '2026-03-31 23:59:59'
+```bash
+python3 scripts/return_income_reconcile.py --start-time '2026-03-01 00:00:00' --end-time '2026-03-31 23:59:59'
 ```
 
 ## 无单退货入库单核对
 
 脚本：
-`C:\Users\lqc\.codex\skills\reconcile-skill\scripts\no_order_return_reconcile.py`
+`scripts/no_order_return_reconcile.py`
 
 规则：
 
@@ -249,14 +262,14 @@ Python 路径：
 
 ### 跑 3 月无单退货入库单
 
-```powershell
-& 'C:\Users\lqc\AppData\Local\Python\bin\python.exe' C:\Users\lqc\.codex\skills\reconcile-skill\scripts\no_order_return_reconcile.py --start-time '2026-03-01 00:00:00' --end-time '2026-03-31 23:59:59'
+```bash
+python3 scripts/no_order_return_reconcile.py --start-time '2026-03-01 00:00:00' --end-time '2026-03-31 23:59:59'
 ```
 
 ## 销售出库核对
 
 脚本：
-`C:\Users\lqc\.codex\skills\reconcile-skill\scripts\sales_outbound_reconcile.py`
+`scripts/sales_outbound_reconcile.py`
 
 规则：
 
@@ -281,8 +294,8 @@ Python 路径：
 
 ### 跑 3 月销售出库
 
-```powershell
-& 'C:\Users\lqc\AppData\Local\Python\bin\python.exe' C:\Users\lqc\.codex\skills\reconcile-skill\scripts\sales_outbound_reconcile.py --start-time '2026-03-01 00:00:00' --end-time '2026-03-31 23:59:59'
+```bash
+python3 scripts/sales_outbound_reconcile.py --start-time '2026-03-01 00:00:00' --end-time '2026-03-31 23:59:59'
 ```
 
 ## 排查差异单号时的固定顺序
@@ -324,6 +337,7 @@ Python 路径：
 | V1.0.4 | 补充集团核对范围、跨境与 GBSA 过滤及特殊口径 | 已上线 | 2026-12-01 | Codex | 六类汇总和明细统一集团范围，保留已确认例外 |
 | V1.0.5 | 普通采购退款分组补充 252 | 已上线 | 2026-12-01 | Codex | 分组 252 按退款数量和出库方向核对；工厂退款分组不变 |
 | V1.0.6 | 项目组自采按工厂/集团拆分 | 已上线 | 2026-12-01 | Codex | reason=6 工厂业务仓库归其他入库核对，集团业务仓库归采购核对，判定口径与 FMS 同步一致 |
+| V1.1.0 | 集团六类整月逐单核对及快照复验 | 本地启用 | 2026-12-16 | Codex | 保留原口径与单项入口，新增仓库方向、差异诊断及九页报表 |
 
 ### 版本更新规则
 

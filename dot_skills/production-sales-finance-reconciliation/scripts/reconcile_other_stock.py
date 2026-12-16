@@ -7,7 +7,6 @@ from pathlib import Path
 
 from check_project_purchase import collect, compare as compare_q21
 from other_stock import compare, coupling, extract, extract_transfers, workbook
-from append_project_purchase import append_q21
 from reconciliation_db import connect
 
 
@@ -49,17 +48,7 @@ def main():
         meta.write_text(json.dumps(scope), encoding="utf-8")
     compare.run()
     coupling.run()
-    book = workbook.build(args.out, args.month, args.district)
-    append_q21(book, evidence, args.month)
-    coverage = args.out / "group_coverage.json"
-    if coverage.exists():
-        for row in json.loads(coverage.read_text(encoding="utf-8")):
-            group = row["psi_group_type"]
-            if group not in compare.GROUPS and group != 711:
-                status = "用分组发生额与凭证核对取证" if group in (734, 735, 736) else "核实配置和来源映射后补核"
-                book["核对总览"].append([f"分组 {group}", "当期实际 FMS 日志", None, row["log_count"], status])
-    version = (Path(__file__).resolve().parents[1] / "VERSION").read_text(encoding="utf-8").splitlines()[0]
-    book["核对总览"]["A2"] = f"技能版本：{version}"
+    book = workbook.build(args.out, args.month, args.district, evidence)
     book.save(args.out / f"{args.month}_其他出入库核对.xlsx")
 
 

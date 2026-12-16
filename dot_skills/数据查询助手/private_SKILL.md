@@ -1,34 +1,13 @@
 ---
 name: 数据查询助手
-description: 查询 ERP MySQL 和 Doris 数仓数据库，执行凭证审核、出纳推送、费用账单、科目分摊、EP费用编码、跨库比对等查询。当用户要求查数据、核对数据、跑对数、看差异、查凭证、查费用、查推送失败时使用。
+description: "只读查询 ERP MySQL 或 Doris 的凭证审核与重复、收付款推送、CI 账单、EP 金额、分摊统计或两库汇总差异。T+1 逐层对账交科目费用专项。"
 ---
 
 # 数据查询助手
 
-## 用途
+从本技能目录用已安装 PyMySQL 的 Python 3 运行下列只读查询。Windows 命中商店占位程序时使用实际解释器路径。先明确时间和统计维度，当前示例日期和编码仅用于说明参数。
 
-直接连接 ERP MySQL 和 Doris 数仓执行数据查询，回答涉及实际数据的问题。
-
-## 何时使用
-
-用户问到以下类型的问题时使用本 skill：
-
-- 凭证审核了没有 / 有多少未审核凭证
-- 付款单/收款单推送失败多少
-- CI168 / CI044 / CI046 等科目的金额和差异
-- EP001-EP036 费用编码的金额
-- 某月费用账单和数仓数据对不上
-- 重复凭证检查
-- 付款差异单据定位
-
-## Python 环境
-
-**必须使用**: `C:\Users\lqc\AppData\Local\Python\bin\python.exe`
-**禁止使用**: `python` 或 `python3`（会调用 Windows Store 桩程序，返回 exit code 49）
-
-## 脚本位置
-
-所有脚本在 `scripts/` 子目录下，执行时先确认脚本路径。
+凭证、推送和单库统计只查对应来源。需要按月追溯 FMS → ODS → 凭证中表 → 科目分摊成功与失败表时，使用 `t1-subject-cost-reconciliation`。只问计算口径时按相应规则文档回答。
 
 ## 脚本用法速查
 
@@ -36,57 +15,57 @@ description: 查询 ERP MySQL 和 Doris 数仓数据库，执行凭证审核、�
 
 ```bash
 # 凭证审核状态
-python scripts/query_erp.py voucher_status 2026-05
+python3 scripts/query_erp.py voucher_status 2026-05
 
 # 付款单推送状态
-python scripts/query_erp.py payment_push 2026-05
+python3 scripts/query_erp.py payment_push 2026-05
 
 # 收款单推送状态
-python scripts/query_erp.py receipt_push 2026-05
+python3 scripts/query_erp.py receipt_push 2026-05
 
 # 费用账单汇总（全部科目）
-python scripts/query_erp.py expense_summary 2026-05
+python3 scripts/query_erp.py expense_summary 2026-05
 
 # 费用账单汇总（单科目）
-python scripts/query_erp.py expense_summary 2026-05 CI168
+python3 scripts/query_erp.py expense_summary 2026-05 CI168
 
 # 重复凭证检查（单日）
-python scripts/query_erp.py duplicate_check 2026-05-15
+python3 scripts/query_erp.py duplicate_check 2026-05-15
 
 # 付款单差异明细（按来源）
-python scripts/query_erp.py payment_detail 2026-05 8
+python3 scripts/query_erp.py payment_detail 2026-05 8
 ```
 
 ### 2. Doris 数仓查询 (query_doris.py)
 
 ```bash
 # 科目费用分摊汇总（全部科目）
-python scripts/query_doris.py cost_summary 2026-05
+python3 scripts/query_doris.py cost_summary 2026-05
 
 # 科目费用分摊汇总（单科目）
-python scripts/query_doris.py cost_summary 2026-05 CI168
+python3 scripts/query_doris.py cost_summary 2026-05 CI168
 
 # EP 费用编码汇总
-python scripts/query_doris.py ep_summary 2026-05
+python3 scripts/query_doris.py ep_summary 2026-05
 
 # EP 费用编码汇总（单编码）
-python scripts/query_doris.py ep_summary 2026-05 EP004
+python3 scripts/query_doris.py ep_summary 2026-05 EP004
 
 # 科目费用逐日明细
-python scripts/query_doris.py cost_daily 2026-05 CI168
+python3 scripts/query_doris.py cost_daily 2026-05 CI168
 
 # 分摊失败统计
-python scripts/query_doris.py cost_failure 2026-05
+python3 scripts/query_doris.py cost_failure 2026-05
 ```
 
 ### 3. 跨库比对 (query_compare.py)
 
 ```bash
 # 全量比对（MySQL 费用账单 vs Doris 科目分摊）
-python scripts/query_compare.py full_compare 2026-05
+python3 scripts/query_compare.py full_compare 2026-05
 
 # 单科目逐日差异
-python scripts/query_compare.py code_diff 2026-05 CI168
+python3 scripts/query_compare.py code_diff 2026-05 CI168
 ```
 
 ## 数据库连接配置

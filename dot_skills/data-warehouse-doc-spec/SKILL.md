@@ -1,6 +1,6 @@
 ---
 name: data-warehouse-doc-spec
-description: 数仓指标文档管理规范。解析、创建或更新数仓指标文档时自动遵循的文档结构、版本管理、变更标识和 Sheet 命名规则。当用户要求解析数仓文档、读取指标文档、创建指标说明、维护版本说明、检查文档规范、或提到"数仓文档""指标文档""指标说明""文档版本管理"时使用。
+description: "编制或检查数仓指标工作簿的版式规范，含 Sheet 命名、分层、变更标红、删除线和历史页显隐。版本登记由 A1 负责。"
 metadata:
   version: "1.1.0"
 ---
@@ -8,6 +8,8 @@ metadata:
 # 数仓文档管理规范 v1.1
 
 来源：[钉钉文档](https://alidocs.dingtalk.com/i/nodes/QOG9lyrgJP3PAm3kuvy0z6E3VzN67Mw4?utm_scene=team_space)
+
+工作簿编制或格式检查按下列规范。涉及业务版本生效、来源登记或历史差异时由 `data-warehouse-document-versioning` 依据资产和确认记录判断，不能由格式推定上线状态。
 
 ## 一、文档管理原则
 

@@ -15,7 +15,7 @@ python3 scripts/reconcile_sales_log.py --month YYYY-MM --out ./sales-quantity
 | S01 发出商品 | 443 `actual_num` | MES `delivery_order_detail.actual_delivery_num`，主单已完成状态 30 | `delivery_order.delivery_time`，发货单＋源行＋工厂＋收发仓＋货主＋物料 |
 | S02 已收货对应收入数量 | 444 `actual_num` | 同 S01，以收货事件对应的发货明细为准 | `delivery_order.receive_date`，允许前月发货。部分收货、多次收货或重复同步时追真实事件和来源行，核对可计量的有效次数 |
 | S03 生产发货拒收 | 445 `refund_num` | IOM `delivery_reject_stock_order_detail` 的 `actual_num + defective_actual_num` | FMS 按 IOM 到货日、库存单＋明细 ID＋收货工厂及仓、货主、物料配对。另对到货正残合计，经 `reject_order_id`、`reject_order_detail_id` 回联 MES 的 `receive_time` 与实际入库量 |
-| S04 销售退货 | 446 `refund_num` | IOM `produce_sale_return_inbound_order_detail` 的 `actual_num + actual_defective_num` | FMS 按 IOM 到货日、入库单＋子单＋收货工厂及仓、货主、物料配对。另对到货量，经 `return_order_id`、`return_order_detail_id` 对 MES `inbound_time` 与实际退货量。同一退货单多次入库保留各次库存子单，再按源行归并 |
+| S04 销售退货 | 446 `refund_num` | IOM `produce_sale_return_inbound_order_detail` 的 `actual_num + actual_defective_num` | FMS 按 IOM 到货日、入库单＋子单＋收货工厂及仓、货主、物料配对。到货量直接取明细 `arrive_num`，经 `return_order_id`、`return_order_detail_id` 对 MES `inbound_time` 与实际退货量。同一退货单多次入库保留各次库存子单，再按源行归并 |
 | S05 采购货损 | 459 原因 55 的 `refund_num` | IOM 普通其他入库（`order_type=1`、`in_out_type=1`）原因 55，实际正残合计 | 库存侧按 `billing_time`，FMS 侧按到货日。按入库单＋库存明细 ID＋仓＋货主＋物料双向查漏，相邻月用同一源行补核。原因 56 单列为范围差，FMS 459 无法回联原因时列待核 |
 
 脚本对 S03、S04、S05 的库存侧分别采用状态 `30/40/50/60`、`15/20/25/30`、`14/3/6/13`。执行时以适用版本的页面状态和处理规则复核，尤其检查未完成和取消的记录。S03／S04 的 MES 补充核验保留页面状态，发现页面范围差时按来源明细及各侧归期解释。

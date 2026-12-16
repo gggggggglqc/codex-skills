@@ -190,22 +190,25 @@ def build_summary_rows(
 def fetch_fms_detail(conn, start_time: str, end_time: str, pairs: Sequence[Tuple[str, str]], batch_size: int) -> Dict[DETAIL_KEY, Decimal]:
     return get_fms_dataset(conn, sys.modules[__name__], "purchase", start_time, end_time).detail(pairs)
 
-def fetch_iom_detail(
-    conn,
-    start_time: str,
-    end_time: str,
-    pairs: Sequence[Tuple[str, str]],
-    batch_size: int,
-) -> Dict[DETAIL_KEY, Decimal]:
-    """查询 IOM 差异组合下的单据明细（对账键：stock_order_code）"""
+def iom_detail_sql(by_warehouse=False):
+    """两种核对模式共用单据范围。逐仓模式保留空数量。"""
+    expr = (
+        "CASE "
+        "    WHEN d.stock_order_code LIKE 'PRK%%' THEN d.arrive_num + d.arrive_defective_num "
+        "    ELSE d.actual_num + d.defective_actual_num "
+        "END"
+    )
+    dimensions = ""
+    quantity = f"SUM({expr})"
+    if by_warehouse:
+        dimensions = "COALESCE(o.warehouse_code,'') AS warehouse_code, CASE WHEN o.in_out_type=2 THEN 'out' ELSE 'in' END AS direction, "
+        quantity = f"CASE WHEN COUNT({expr})<COUNT(*) THEN NULL ELSE SUM({expr}) END"
     base_sql = (
         "SELECT "
         "d.stock_order_code AS order_code, "
         "d.goods_code AS goods_code, "
-        "SUM(CASE "
-        "    WHEN d.stock_order_code LIKE 'PRK%%' THEN d.arrive_num + d.arrive_defective_num "
-        "    ELSE d.actual_num + d.defective_actual_num "
-        "END) AS total_num "
+        + dimensions
+        + f"{quantity} AS total_num "
         "FROM erp_iom.stock_order_detail d "
         "LEFT JOIN erp_iom.stock_order o ON d.stock_order_code = o.stock_order_code "
         "LEFT JOIN oms_product.warehouse w ON o.warehouse_code = w.warehouse_code "
@@ -217,7 +220,18 @@ def fetch_iom_detail(
         "AND (w.warehouse_use_type IS NULL OR w.warehouse_use_type <> 2 OR o.warehouse_code IN ('WH0882','WH0388','WH0390','WH0237','WH0494','WH0979')) "
         f"AND ({group_warehouse('w')}) "
     )
+    return base_sql
 
+
+def fetch_iom_detail(
+    conn,
+    start_time: str,
+    end_time: str,
+    pairs: Sequence[Tuple[str, str]],
+    batch_size: int,
+) -> Dict[DETAIL_KEY, Decimal]:
+    """查询 IOM 差异组合下的单据明细（对账键：stock_order_code）"""
+    base_sql = iom_detail_sql()
     result: Dict[DETAIL_KEY, Decimal] = {}
     with conn.cursor() as cursor:
         for batch in chunked(list(pairs), batch_size):

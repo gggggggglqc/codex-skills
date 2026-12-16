@@ -1,6 +1,6 @@
 ---
 name: database-config
-description: Manage local database connection profiles safely for Codex and Qoder. Use when creating, organizing, auditing, or using database credentials, DB profiles, MySQL, Doris, ERP database access, read-only query scripts, or when replacing hardcoded database secrets with local configuration.
+description: "管理 Codex 与 Qoder 的本机数据库连接 profile、检查凭据配置或将硬编码凭据迁出脚本。连接配置异常时使用。"
 ---
 
 # Database Config

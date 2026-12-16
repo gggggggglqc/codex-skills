@@ -20,7 +20,12 @@ SCRIPT_MAP = {
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="统一核对入口")
+    if sys.argv[1:2] == ["all"]:
+        from group_run import execute
+        del sys.argv[1]
+        execute()
+        return
+    parser = argparse.ArgumentParser(description="统一核对入口。六类月度核对用 all --help")
     parser.add_argument("reconcile_type", choices=sorted(SCRIPT_MAP.keys()), help="核对类型")
     parser.add_argument("--start-time", required=True, help="开始时间，格式 YYYY-MM-DD HH:MM:SS")
     parser.add_argument("--end-time", required=True, help="结束时间，格式 YYYY-MM-DD HH:MM:SS")

@@ -1,25 +1,16 @@
 ---
 name: t1-net-profit-accounting
-description: T+1 净利核算规则技能。用于梳理、解释、实现或核对 T+1 净利报表口径，包括 doris_app_net_profit_check_report_v2、凭证科目中间表、科目费用分摊成功/失败表、费用编码 EP001-EP036、业务上传临时表、收入成本费用分摊、跨境费用分摊、人工/集团管理/分摊费用、天猫超市特殊分摊、供应商采购占比分摊、按收入/成本/发货方量分摊，以及相关 SQL/数据源/字段口径排查。
+description: "解释或设计 T+1 净利 V2 核算、EP001–EP036、凭证中表、科目与跨境分摊、供应商兜底、业务上传及 SQL 口径。"
 version: 1.0.0
 ---
 
 # T+1 净利核算
 
-## Quick Start
+## 规则定位
 
-Use this skill when the user asks about T+1 净利核算口径、字段来源、费用分摊、数据核对、SQL 实现或差异排查.
+按目标账期和已确认的生效版本选用[核算规则](references/t1-net-profit-rules.md)的相关章节。未指定历史版时，科目分摊参考“2026科目费用分摊优化”，V2 汇总参考“2025-08跨境收入成本费用分摊”。编码查“费用编码字典”，人工、研发、集团管理、分摊费用的金额和费比查“业务上传临时表”。下方需求动态保留原状态，仅作版本核实线索。
 
-Start from the latest rule set unless the user specifies an older version:
-
-1. Prefer `2026科目费用分摊优化` for 科目费用分摊.
-2. Prefer `2025-08跨境收入成本费用分摊` for 净利 V2 收入、成本、费用汇总.
-3. Use `新增费用名称字典表` for EP 编码到费用/科目的映射.
-4. Use `业务上传临时表` for人工、研发、集团管理、分摊费用、费比和费用金额的上传规则.
-5. When the question needs exact business logic, read [references/t1-net-profit-rules.md](references/t1-net-profit-rules.md).
-6. When the question asks for field-level logic, page-field summaries, or the relationship between 老板报表 and T+1 净利 fields, read [references/boss-report-t1-field-logic.md](references/boss-report-t1-field-logic.md).
-
-The source workbook did not contain a literal sheet named `sheet1`; the rules were整理 from all named sheets except no literal `sheet1`.
+查页面与 T+1 字段对应关系时读[字段逻辑](references/boss-report-t1-field-logic.md)。EP037 或 das-core 具体实现查 `老板报表T1净利` 的对应参考。按月逐层核实科目金额时用 `t1-subject-cost-reconciliation`。
 
 ## Workflow
 
@@ -61,7 +52,7 @@ This skill was created from `C:\Users\lqc\Downloads\T+1净利核算表.xlsx`, ex
 
 If a future workbook version is provided, update the reference file first, then keep this `SKILL.md` focused on routing and workflow rather than copying every row into the main skill body.
 
-## 最新 T+1 需求动态（2026-06 更新）
+## T+1 需求快照（2026-06）
 
 来源：[T+1需求登记表](https://alidocs.dingtalk.com/i/nodes/QOG9lyrgJP3PAm3kubkrwd0nVzN67Mw4)
 

@@ -1,6 +1,6 @@
 ---
 name: axure2prd
-description: Convert Axure RP prototype files (.rp) into a single development-ready Markdown design document. Use when the user asks to interpret Axure files, extract design information from doc/axure, generate PRD or development design docs, turn prototype text into functional requirements, or output Markdown under doc/markdown. This skill should produce structured page specs, fields, actions, business rules, validation, data model suggestions, API suggestions, and open questions rather than raw field dumps.
+description: "将 Axure RP 的 .rp 原型或 doc/axure 源文件解析成一份可供开发的 Markdown 设计文档。"
 ---
 
 # Axure To Development Design Document

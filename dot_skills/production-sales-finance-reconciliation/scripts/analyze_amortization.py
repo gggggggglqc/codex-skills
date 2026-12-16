@@ -307,6 +307,8 @@ def main(argv=None):
     results = analyze(source, prior)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(results, ensure_ascii=False, indent=2, default=str) + '\n', encoding='utf-8')
+    from check_summaries import asset_report
+    asset_report(results, args.output)
     summaries = results['ordinary'] + results['special']
     print(json.dumps(dict(finance_basis=results['finance_basis'], statuses=Counter(row['status'] for row in summaries),
                           voucher_checks=len(results['voucher_checks']), issues=len(results['issues'])), ensure_ascii=False))

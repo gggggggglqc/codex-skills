@@ -1,77 +1,30 @@
 ---
 name: 问答知识库
-description: 记录和检索历史问答，分析高频问题和薄弱环节，生成技能优化建议。每次回答用户问题后自动记录，回答前先检索历史相似问答。当需要查看问答统计、分析哪些问题被频繁问到、评估回答质量、生成技能改进建议时使用。
+description: "检索或记录历史问答、分析提问频次和回答质量、从问答记录提炼改进建议，或在已启用的业务问答归档流程中使用。"
 ---
 
 # 问答知识库
 
-## 核心职责
+按本次目标选择检索、分析或写入。在明确启用自动归档的业务问答流程中，答前检索相关案例，答后记录一次；查询统计、预览和复盘本身不重复入库。历史回答只作为线索，当前金额、状态和业务版本需要用本次证据核实。
 
-1. **每次回答问题后**，自动记录问答对（问题、答案摘要、分类、质量评分）
-2. **回答新问题前**，先检索历史相似问答，复用高质量答案
-3. **定期分析**，找出高频问题、回答失败的分类，生成优化建议
-4. **反向优化**，将分析结果反馈到对应技能中
+在本技能目录用 Python 3 运行 `scripts/qa_manager.py`。Windows 若命中商店占位程序，改用实际 Python 3 解释器。参数中的内容来自用户时按独立参数传递。
 
-## Python 环境
+| 需求 | 传给脚本的参数 |
+|---|---|
+| 按关键词搜索 | `search CI168`，最多返回最近 30 条匹配 |
+| 按分类或总体统计 | `stats 费用差异` 或 `stats` |
+| 查最近记录 | `recent 20` |
+| 找高频、回答薄弱或需要补充的主题 | `suggest` |
+| 记录新问题 | `add auto "问题" "摘要" good`，可用分类名替换 auto |
+| 导出含完整问答的本地报告 | `export 输出文件路径`，仅在请求导出时使用 |
 
-**必须使用**: `C:\Users\lqc\AppData\Local\Python\bin\python.exe`
-**禁止使用**: `python` 或 `python3`（Windows Store 桩程序）
+指定日期区间时按记录的 `timestamp` 筛选全部适用记录，再按分类、问题和质量统计。全库汇总和最近若干条都不能替代该区间。说明覆盖时间和样本数，结合实际失败或反复出现的案例提出改进建议。
 
-## 脚本用法
-
-脚本路径: `C:\Users\lqc\.qoderwork\skills\问答知识库\scripts\qa_manager.py`
-
-### 记录问答
-
-```bash
-# 记录一条问答（自动分类）
-python scripts/qa_manager.py add auto "5月凭证审核了多少" "已审核6183张，未审核68598张" good
-
-# 记录并指定分类和质量
-python scripts/qa_manager.py add 费用差异 "CI168差异多少" "MySQL 823万 vs Doris 1086万，差异263万" good
-
-# 质量评分: good(完整回答) / partial(部分回答) / failed(无法回答)
-python scripts/qa_manager.py add 凭证审核 "帮我查3月数据" "" failed
-```
-
-### 搜索历史
-
-```bash
-python scripts/qa_manager.py search CI168
-python scripts/qa_manager.py search 凭证
-```
-
-### 统计分析
-
-```bash
-# 总体统计
-python scripts/qa_manager.py stats
-
-# 按分类统计
-python scripts/qa_manager.py stats 费用差异
-```
-
-### 查看最近问答
-
-```bash
-python scripts/qa_manager.py recent 20
-```
-
-### 生成优化建议
-
-```bash
-python scripts/qa_manager.py suggest
-```
-
-### 导出报告
-
-```bash
-python scripts/qa_manager.py export
-```
+记录仅保留必要问题和 200 字以内的脱敏结论，质量取 `good`（完整）、`partial`（部分）或 `failed`（失败）。写入前检查是否已记录同一次回答。脚本按自身目录读写 `qa_records.json`，记录和导出文件只保存在本地，不随技能同步。
 
 ## 问题自动分类
 
-脚本内置以下分类关键词映射，使用 `auto` 时自动匹配：
+以下是常用示例。`auto` 的完整关键词和匹配优先级见 `scripts/qa_manager.py` 的 `CATEGORY_KEYWORDS` 和 `auto_category`。
 
 | 分类 | 触发关键词 |
 |---|---|
@@ -84,46 +37,6 @@ python scripts/qa_manager.py export
 | 重复检查 | 重复、重复凭证、CI165 |
 | 数据查询 | 查一下、多少、汇总、明细 |
 | 系统问题 | 报错、错误、失败、超时 |
-
-## 工作流程（必须遵守）
-
-### 回答前：检索历史
-
-收到用户问题后，**先搜索历史问答**：
-
-```bash
-python scripts/qa_manager.py search "<问题关键词>"
-```
-
-如果找到高质量的相似问答，可以参考其答案快速回复，同时仍然执行实际查询以获取最新数据。
-
-### 回答后：记录问答
-
-每次回答完，**必须记录**：
-
-```bash
-python scripts/qa_manager.py add auto "<用户问题>" "<答案摘要>" <quality>
-```
-
-- `good`：完整准确地回答了问题
-- `partial`：部分回答，有些信息缺失
-- `failed`：无法回答或查询失败
-
-答案摘要控制在 200 字以内，只记录关键结论，不需要完整回复文本。
-
-### 定期优化：分析并改进
-
-当用户问到"问答统计""哪些问题多""优化建议"时，运行：
-
-```bash
-python scripts/qa_manager.py suggest
-```
-
-根据分析结果，主动建议：
-1. 高频问题对应的技能是否需要补充查询脚本
-2. 回答失败的分类是否需要新建技能或更新知识
-3. 未分类问题过多时，建议新增分类关键词
-4. 将反复出现的标准答案沉淀到对应技能的 FAQ 中
 
 ## 与其他技能的协作
 

@@ -1,4 +1,4 @@
 interface:
-  display_name: "SRM商品运营订货"
-  short_description: "商品版运营订货报表全流程沉淀"
-  default_prompt: "Use $srm-ops-product-ordering-report to explain the product-version SRM operations ordering report flow in business-friendly language."
+  display_name: "SRM 商品运营订货"
+  short_description: "解释商品版运营订货、预估日销、再订货点、采购和调拨建议"
+  default_prompt: "用 $srm-ops-product-ordering-report 解释商品版运营订货报表的计算逻辑。"

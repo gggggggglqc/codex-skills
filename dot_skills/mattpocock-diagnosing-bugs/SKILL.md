@@ -1,6 +1,6 @@
 ---
 name: mattpocock-diagnosing-bugs
-description: Diagnosis loop for hard bugs and performance regressions. Use when the user says "diagnose"/"debug this", or reports something broken/throwing/failing/slow.
+description: "Use to reproduce and isolate hard bugs, intermittent failures or performance regressions in code."
 ---
 
 # Diagnosing Bugs

@@ -146,6 +146,10 @@ def match():
         wh = row["in_stock_warehouse_code"] if g in INBOUND else row["out_stock_warehouse_code"]
         key = (g,row["business_code"],wh,row["owner_code"],row["code"],row["unit_code"] or "")
         add(fms,key,row,num(row["detail_num"]),num(row["detail_cost"]))
+        if row["detail_num"] is None:
+            fms[key]["missing_qty"] = True
+        if row["detail_cost"] is None:
+            fms[key]["missing_amount"] = True
         fms_log_docs.add(row["business_code"])
     required_docs = set(fms_log_docs)
     iom = {}
@@ -189,6 +193,10 @@ def match():
             if expected_wh != wh:
                 scopes[(g,"logged_location_differs_from_physical",expected_wh,wh)] += 1
             add(iom,key,row)
+            if row["actual_num"] is None or row["defective_actual_num"] is None:
+                iom[key]["missing_qty"] = True
+            if row["cost_price"] is None:
+                iom[key]["missing_amount"] = True
             applicable.append(g)
             source_rows[row["detail_id"]] = row
             if wh in imc_warehouses and expected_wh == wh:
@@ -255,6 +263,10 @@ def match():
             for bucket in source_bucket_by_log.get(key,set()):
                 group_buckets[g].add(bucket)
             bucket_size = len(source_bucket_by_log.get(key,set()))
+            missing_qty = bool(source.get("missing_qty") or log.get("missing_qty"))
+            missing_cost = bool(missing_qty or source.get("missing_amount") or log.get("missing_amount"))
+            if missing_cost:
+                rejected_buckets.update(source_bucket_by_log.get(key, ()))
             if bucket_size == 1:
                 cost_bucket = next(iter(source_bucket_by_log[key]))
                 add(fms_buckets[cost_bucket],g,{"detail_id":business_code},fms_qty,fms_amount)
@@ -265,6 +277,9 @@ def match():
                     rejected_buckets.add(candidate_bucket)
             detail.append(dict(rule=RULE[g],group=g,category=category,business_code=business_code,warehouse=wh,
                 physical_warehouse="/".join(actual_warehouses),owner=owner,goods_code=code,unit=unit,quantity_scope=quantity_check,
+                iom_missing_qty=bool(source.get("missing_qty")), fms_missing_qty=bool(log.get("missing_qty")),
+                iom_missing_cost=bool(source.get("missing_qty") or source.get("missing_amount")),
+                fms_missing_cost=bool(log.get("missing_amount")),
                 cost_scope=amount_check,workbook_iom_quantity=workbook_qty, iom_good=sum(num(x["actual_num"]) for x in expected_rows),
                 iom_defective=sum(num(x["defective_actual_num"]) for x in expected_rows),iom_quantity=iom_qty,
                 fms_quantity=fms_qty,quantity_difference_fms_minus_iom=fms_qty-iom_qty,
@@ -280,12 +295,13 @@ def match():
     write("q_summary",report)
     write("source_log_key_evidence",detail)
     write("q_source_log_differences",[d for d in detail if d["category"] != "双方有数据" or
-       d["quantity_difference_fms_minus_iom"] or (d["cost_scope"] and abs(d["amount_difference_fms_minus_iom"]) > CENT)])
+       d["iom_missing_qty"] or d["fms_missing_qty"] or d["quantity_difference_fms_minus_iom"] or
+       (d["cost_scope"] and (d["iom_missing_cost"] or d["fms_missing_cost"] or abs(d["amount_difference_fms_minus_iom"]) > CENT))])
     write("warehouse_mapping_exceptions",[dict(group=g,warehouse=wh,actual_warehouse=actual,rows=n)
           for (g,category,wh,actual),n in scopes.items()])
-    if coupling:
-        for label,items in coupling.items():
-            write(label+"_inventory_events", [dict(source_order=key[0],warehouse=key[1],owner=key[2],
+    for label in ("B01", "B03"):
+        items = coupling[label]
+        write(label+"_inventory_events", [dict(source_order=key[0],warehouse=key[1],owner=key[2],
                 goods=key[3],unit=key[4],type=key[5],quantity=val["num"],detail_ids="/".join(map(str,val["ids"])))
                 for key,val in items.items()])
     return buckets,group_buckets
@@ -299,6 +315,8 @@ def imc_compare(buckets,group_buckets):
         row["detail_id"] = row["id"]
         add(ledger,key,row,num(row["income_num"] if inbound else row["delivery_num"]),
             num(row["income_amount"] if inbound else row["delivery_amount"]))
+        if any(row[field] is None for field in (("income_num","income_amount") if inbound else ("delivery_num","delivery_amount"))):
+            ledger[key]["missing"] = True
     res,merged,summary = [],[],defaultdict(lambda:defaultdict(lambda:D(0)))
     for key in sorted(set(ledger)|set(buckets),key=str):
         raw = buckets.get(key,{})
@@ -313,7 +331,7 @@ def imc_compare(buckets,group_buckets):
         nonzero_unassigned = bool(raw.get((),{}).get("rows"))  # Equal totals alone cannot distinguish offsetting unknown branches.
         group_qty = sum((logs.get(g,{}).get("num",D(0)) for g in matches),D(0))
         group_amount = sum((logs.get(g,{}).get("amount",D(0)) for g in matches),D(0))
-        if item and len(matches) > 1 and not raw.get(()) and key not in rejected_buckets and group_qty == total_source_qty == imc_qty:
+        if item and not item.get("missing") and len(matches) > 1 and not raw.get(()) and key not in rejected_buckets and group_qty == total_source_qty == imc_qty:
             merged.append(dict(groups="/".join(RULE[g] for g in matches),goods_code=key[1],direction=key[2],imc_type=key[3],reason=key[4],
                 fms_qty=group_qty,imc_qty=imc_qty,fms_amount=group_amount,imc_amount=imc_amount,
                 imc_minus_fms=imc_amount-group_amount,imc_detail_ids="/".join(map(str,item["ids"]))))
@@ -327,10 +345,12 @@ def imc_compare(buckets,group_buckets):
             source_amount = effective.get("amount",D(0))
             if not item:
                 status = "IMC无记录"
+            elif item.get("missing"):
+                status = "IMC数量或金额缺失"
             elif nonzero_unassigned or len(matches)!=1:
                 status = "IMC桶有其他来源或跨组"
             elif key in rejected_buckets or not logs.get(g) or fms_qty != effective.get("num"):
-                status = "FMS与单据名单或数量有差"
+                status = "FMS与单据范围、数量或字段待核"
             elif total_source_qty != imc_qty:
                 status = "IMC计价数量范围不同"
             elif not imc_amount and not fms_amt:

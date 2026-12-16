@@ -89,11 +89,26 @@ class FmsDataset:
             values[(r["warehouse_code"], r["unit_code"])] += _decimal(r["quantity"])
         return dict(values)
 
-    def resolve(self):
+    def resolve(self, bulk=False):
         if self.resolved:
             return
         self.db.execute("CREATE INDEX candidate_key ON candidates(order_code, goods_code, direction)")
-        cursor = self.db.execute("SELECT * FROM candidates ORDER BY order_code, goods_code, direction")
+        # 大批量时，单来源、单行且完整的记录可直接保留；其余仍逐组审计。
+        source = "candidates"
+        if bulk:
+            self.db.executescript("""
+                CREATE TEMP TABLE singletons(id INTEGER PRIMARY KEY);
+                INSERT INTO singletons SELECT MIN(rowid) FROM candidates
+                  GROUP BY order_code, goods_code, direction HAVING COUNT(*) = 1;
+                DELETE FROM singletons WHERE id IN (
+                    SELECT rowid FROM candidates WHERE order_code='' OR goods_code='' OR direction=''
+                    OR quantity='' OR warehouse_code='' OR (ownership='factory' AND source!='factory')
+                );
+                INSERT INTO effective SELECT order_code,goods_code,direction,warehouse_code,unit_code,quantity
+                    FROM candidates WHERE rowid IN (SELECT id FROM singletons);
+            """)
+            source = "candidates WHERE rowid NOT IN (SELECT id FROM singletons)"
+        cursor = self.db.execute("SELECT * FROM " + source + " ORDER BY order_code, goods_code, direction")
         for key, group in groupby(cursor, lambda r: (r["order_code"], r["goods_code"], r["direction"])):
             records = [dict(r) for r in group]
             common = [r for r in records if r["source"] == "common"]

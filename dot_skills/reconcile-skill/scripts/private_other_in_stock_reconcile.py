@@ -201,13 +201,23 @@ def build_summary_rows(left_summary: Dict[SUMMARY_KEY, Decimal], right_summary: 
 def fetch_left_detail(conn, start_time: str, end_time: str, pairs: Sequence[Tuple[str, str]], batch_size: int) -> Dict[DETAIL_KEY, Decimal]:
     return get_fms_dataset(conn, sys.modules[__name__], "other_in", start_time, end_time).detail(pairs)
 
-def fetch_right_detail(conn, start_time: str, end_time: str, pairs: Sequence[Tuple[str, str]], batch_size: int) -> Dict[DETAIL_KEY, Decimal]:
+def iom_detail_sql(by_warehouse=False):
+    """两种核对模式共用单据范围。逐仓模式保留空数量。"""
+    expr = (
+        "aa.actual_num + aa.defective_actual_num"
+    )
+    dimensions = ""
+    quantity = f"SUM({expr})"
+    if by_warehouse:
+        dimensions = "COALESCE(bb.warehouse_code,'') AS warehouse_code, 'in' AS direction, "
+        quantity = f"CASE WHEN COUNT({expr})<COUNT(*) THEN NULL ELSE SUM({expr}) END"
     order_placeholders = ", ".join(["%s"] * len(ORDER_TYPES))
     base_sql = (
         "SELECT "
         "aa.stock_order_code AS business_code, "
         "aa.goods_code AS goods_code, "
-        "SUM(aa.actual_num + aa.defective_actual_num) AS total_num "
+        + dimensions
+        + f"{quantity} AS total_num "
         "FROM erp_iom.stock_order_detail aa "
         "LEFT JOIN erp_iom.stock_order bb ON aa.stock_order_code = bb.stock_order_code "
         "LEFT JOIN erp_iom.allocation cc ON bb.source_order_id = cc.allocation_order_id "
@@ -221,7 +231,11 @@ def fetch_right_detail(conn, start_time: str, end_time: str, pairs: Sequence[Tup
         f"AND ({group_transfer('bb', 'cc')}) "
         f"AND NOT (bb.order_type = '1' AND (bb.reason IN ('2','9') OR (bb.reason = '6' AND NOT {factory_business('bb.warehouse_code', 'bb.owner_code')}))) "
     ).format(order_types=order_placeholders)
+    return base_sql
 
+
+def fetch_right_detail(conn, start_time: str, end_time: str, pairs: Sequence[Tuple[str, str]], batch_size: int) -> Dict[DETAIL_KEY, Decimal]:
+    base_sql = iom_detail_sql()
     result: Dict[DETAIL_KEY, Decimal] = {}
     with conn.cursor() as cursor:
         for batch in chunked(list(pairs), batch_size):

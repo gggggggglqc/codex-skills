@@ -1,8 +1,7 @@
 interface:
   display_name: "存货成本核对"
-  short_description: "月末存货成本差异核对与单据定位"
+  short_description: "按核算月核对存货成本明细与业务单据，分析货主和抵消差异"
   brand_color: "#256D5A"
-  default_prompt: "Use $inventory-cost-reconciliation to run a monthly inventory cost reconciliation and summarize the key differences."
-
+  default_prompt: "用 $inventory-cost-reconciliation 核对指定月份的存货成本，并汇总主要差异。"
 policy:
   allow_implicit_invocation: true

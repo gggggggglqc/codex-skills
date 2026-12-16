@@ -1,6 +1,6 @@
 ---
 name: product-attendance-dingtalk-reminder
-description: Use when querying Product Group attendance records, configuring scheduled clock-in reminders, or sending signed DingTalk custom-robot reminders for missing clock-ins.
+description: "查询产品组考勤、设置定时打卡提醒，或按要求用钉钉加签机器人提醒漏打卡成员。"
 ---
 
 # Product Group Attendance DingTalk Reminder

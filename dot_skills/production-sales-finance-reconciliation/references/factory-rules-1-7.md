@@ -1,5 +1,7 @@
 # 工厂财务 1–7 项核对
 
+水口及领料取价一致性、生产投入产出平衡见[扩展规则8、9](production-cost-rules.md)，使用独立脚本，不改变本入口的默认范围。
+
 用本包的 [check_factory_rules.py](../scripts/check_factory_rules.py) 核对业务日期、成本月、工厂、关联单据或明细、物料和基本单位。连接及依赖按[运行说明](workspace.md)配置，使用 ERP 只读连接。以下命令从技能包根目录执行，`--output` 指向一个新目录。
 
 ```bash

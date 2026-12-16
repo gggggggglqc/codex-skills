@@ -1,6 +1,6 @@
 ---
 name: produce-sale-quotation-diagnosis
-description: 用于核对和排查 ERP Cost 产销报价、生产报价、标准成本还原、操作费/代发费、周转箱/天地盖费用、设备注塑报价、预装组装报价、委外报价、报价生成采购价等问题。适用于用户提到报价手册、05-报价规则、产销报价、报价单详情、标准成本还原、生成报价、报价终于到/算错/取不到、报价与 Excel 公式不一致、需要结合 erp-cost 代码和数据库查询定位差异时。
+description: "对照 05-报价手册、erp-cost 实现和单据排查产销报价，含标准成本还原、操作及代发费、注塑、组装、委外和采购价生成。"
 version: 1.0.0
 ---
 
@@ -8,7 +8,7 @@ version: 1.0.0
 
 ## 先确认输入
 
-优先向用户收集这些字段；缺少时先用已有字段排查，不要卡住：
+从现有输入中定位以下字段。缺少部分信息时先查可确认的部分，仅在无法唯一确定对象时补问。
 
 - 报价单号：`offer_price_id`
 - 标准成本还原单号：`standard_cost_id`
@@ -21,21 +21,18 @@ version: 1.0.0
 ## 工作流
 
 1. 查规则来源：先读 `references/formula-code-map.md`，确认 Excel《05-报价手册.xlsx》第一张业务表 `05-报价规则` 对应的业务公式。
-2. 查代码落点：按规则映射打开对应 Java/Mapper 文件，优先看当前 `D:\code\erp-cost`，不要只凭规则文档判断。
+2. 查代码落点：按规则映射打开对应 Java/Mapper 文件，按目标版本定位实际 erp-cost 项目（原 Windows 位置为 `D:\code\erp-cost`）。代码不可得时注明待核实的实现环节。
 3. 查数据库现状：用 `scripts/query_quotation_db.py` 查询关键表，或打开 `references/database-queries.md` 复制只读 SQL。
 4. 对照三层结果：Excel 公式口径、代码实际口径、数据库落库值。结论必须说明差异发生在“规则口径、代码计算、基础资料、源数据、落库/状态”中的哪一层。
 5. 输出排查结果：包含命中数据、关键字段、公式复算、代码位置、疑似根因和下一步处理建议。
 
 ## 常用命令
 
-数据库脚本使用 `pymysql` 连接 MySQL；若当前 Python 环境缺少该依赖，换用已有数据库排查环境或先安装依赖后再执行。
+在本技能目录用已安装 PyMySQL 的 Python 3 运行，`--env-file` 指向已授权的本机只读配置。输出至本次工作目录，避免在技能目录保存业务结果。下面单号、物料和路径仅作参数示例。
 
-```powershell
-py -3 C:\Users\lqc\.codex\skills\produce-sale-quotation-diagnosis\scripts\query_quotation_db.py --offer-price-id BJxxxx --env-file D:\codex\codex-file-organizer\.env --output C:\Users\lqc\Desktop\quotation_diag.json
-```
-
-```powershell
-py -3 C:\Users\lqc\.codex\skills\produce-sale-quotation-diagnosis\scripts\query_quotation_db.py --standard-cost-id SCxxxx --material-code 1000-xxx --factory-code F001 --env-file D:\codex\codex-file-organizer\.env
+```bash
+python3 scripts/query_quotation_db.py --offer-price-id BJxxxx --env-file "/path/to/erp-mysql.env" --output "/path/to/quotation_diag.json"
+python3 scripts/query_quotation_db.py --standard-cost-id SCxxxx --material-code 1000-xxx --factory-code F001 --env-file "/path/to/erp-mysql.env"
 ```
 
 ## 排查重点

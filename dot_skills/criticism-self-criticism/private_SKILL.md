@@ -1,8 +1,6 @@
 ---
 name: criticism-self-criticism
-description: |
-  触发：当一项工作已经完成、进入阶段验收、收到批评反馈，或反复出现同类错误需要系统纠偏时调用；常见信号包括 review、audit、retrospective、quality check、纠错与复盘。
-  English: Trigger after delivery or at a review checkpoint when quality must be examined honestly and errors must be corrected without defensiveness. Use this skill for structured self-review, feedback processing, and continuous correction.
+description: "需要复盘反复出现的错误、回应批评或分析验收失利的原因并制定纠正措施时使用。"
 ---
 
 # 批评与自我批评

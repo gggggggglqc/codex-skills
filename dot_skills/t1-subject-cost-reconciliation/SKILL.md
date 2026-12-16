@@ -1,16 +1,16 @@
 ---
 name: t1-subject-cost-reconciliation
-description: 当用户要求核对某月某个或多个 T+1 科目费用、科目费用分摊差异、FMS 业务报表/费用明细/CB/凭证详情与数仓 ODS/凭证中表/科目费用分摊成功失败表是否一致时使用，尤其涉及电商部门、费用采集策略、CB 原币折本位币、上游 FMS、中游 dp_ods/doris_dws_voucher_subject_mid、下游 doris_dws_finance_cost_sbjct/doris_dws_finance_cost_sbjct_failure 三方对数。
+description: "按月核对 T+1 科目费用实数或差异，从 FMS 费用明细、CB 折汇或凭证经 ODS 和凭证中表查到分摊成功、失败表。支持按部门筛选。"
 ---
 
 # T+1 科目费用核对
 
 ## 核心流程
 
-除非用户只要 SQL，否则优先使用技能内置脚本：
+只要求 SQL 时交付 SQL。执行核对时，从本技能目录用已安装 PyMySQL 的 Python 3 运行脚本。月份和科目取自用户指定范围，示例仅说明传参。
 
 ```bash
-python3 /Users/liuqingchen/.skills/t1-subject-cost-reconciliation/scripts/reconcile_t1_subject_cost.py \
+python3 scripts/reconcile_t1_subject_cost.py \
   --month 2026-05 \
   --subject 6601.36
 ```
@@ -18,7 +18,7 @@ python3 /Users/liuqingchen/.skills/t1-subject-cost-reconciliation/scripts/reconc
 多个科目时重复传入 `--subject`：
 
 ```bash
-python3 /Users/liuqingchen/.skills/t1-subject-cost-reconciliation/scripts/reconcile_t1_subject_cost.py \
+python3 scripts/reconcile_t1_subject_cost.py \
   --month 2026-05 \
   --subject 6601.36 \
   --subject 6601.47.12 \

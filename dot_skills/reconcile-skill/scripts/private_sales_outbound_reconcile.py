@@ -231,19 +231,22 @@ def build_summary_rows(left_summary: Dict[SUMMARY_KEY, Decimal], right_summary: 
 def fetch_left_detail(conn, start_time: str, end_time: str, pairs: Sequence[Tuple[str, str]], batch_size: int, day_batch_size: int) -> Dict[DETAIL_KEY, Decimal]:
     return get_fms_dataset(conn, sys.modules[__name__], "sales_outbound", start_time, end_time, day_batch_size).detail(pairs)
 
-def fetch_right_detail(
-    conn,
-    start_time: str,
-    end_time: str,
-    pairs: Sequence[Tuple[str, str]],
-    batch_size: int,
-    day_batch_size: int,
-) -> Dict[DETAIL_KEY, Decimal]:
+def iom_detail_sql(by_warehouse=False):
+    """两种核对模式共用单据范围。逐仓模式保留空数量。"""
+    expr = (
+        "s.goods_num"
+    )
+    dimensions = ""
+    quantity = f"SUM({expr})"
+    if by_warehouse:
+        dimensions = "COALESCE(d.warehouse_code,'') AS warehouse_code, 'out' AS direction, "
+        quantity = f"CASE WHEN COUNT({expr})<COUNT(*) THEN NULL ELSE SUM({expr}) END"
     base_sql = (
         "SELECT "
         "d.order_id AS business_code, "
         "s.goods_code AS goods_code, "
-        "SUM(s.goods_num) AS total_num "
+        + dimensions
+        + f"{quantity} AS total_num "
         "FROM erp_iom.delivery_order d "
         "STRAIGHT_JOIN erp_iom.sub_delivery_order s ON s.delivery_order_id = d.delivery_order_id "
         "LEFT JOIN oms_product.warehouse w ON d.warehouse_code = w.warehouse_code "
@@ -252,6 +255,18 @@ def fetch_right_detail(
         "AND (w.warehouse_use_type IS NULL OR w.warehouse_use_type <> 2 OR d.warehouse_code IN ('WH0882','WH0388','WH0390','WH0237','WH0494','WH0979')) "
         f"AND ({group_warehouse('w')}) "
     )
+    return base_sql
+
+
+def fetch_right_detail(
+    conn,
+    start_time: str,
+    end_time: str,
+    pairs: Sequence[Tuple[str, str]],
+    batch_size: int,
+    day_batch_size: int,
+) -> Dict[DETAIL_KEY, Decimal]:
+    base_sql = iom_detail_sql()
     result: Dict[DETAIL_KEY, Decimal] = {}
     with conn.cursor() as cursor:
         for batch in chunked(list(pairs), batch_size):

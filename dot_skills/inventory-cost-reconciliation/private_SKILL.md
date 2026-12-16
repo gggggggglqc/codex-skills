@@ -1,6 +1,6 @@
 ---
 name: inventory-cost-reconciliation
-description: 用于执行存货成本月末核对技能包，核对 erp_cost.inventory_cost_details 与 IOM/MES/业务单据汇总差异，支持按核算月和可调整业务起止时间范围核对，定位未参与计算、货主错位、抵消关系、退货应收、无单退货、销售出库等问题。当用户提到存货收发存明细、inventory_cost_details、cost_deduction_order、按月份或日期范围核对、差异单据定位时使用。
+description: "按核算月或指定业务区间，比对 inventory_cost_details 和 IOM、MES 单据，定位存货成本差异、货主错位或抵消关系。"
 version: 1.0.0
 metadata:
   short-description: 存货成本月末核对与差异单据定位
@@ -8,11 +8,13 @@ metadata:
 
 # 存货成本核对技能包
 
-## 什么时候用
+## 选择输入
 
-用户要求核对 `inventory_cost_details` 与 IOM/MES/业务单据、跑某月差异、解释退货应收/无单退货/销售出库差异、定位缺失单据、判断货主错位或 `cost_deduction_order` 抵消关系时使用。
+先按 `references/rules.md` 判断核算月、业务区间、货主和单据范围。只问成本价来源或核算参与规则时用 `inventory-cost-accounting-rules`。已有差异 CSV 时校验账期、字段和取数范围，从下方汇总步骤开始。
 
-## 固定入口
+## 入口与依赖
+
+下列主汇总和单据下探脚本是外部依赖，Windows 路径为原项目位置。其他环境按文件名在实际工作项目中核实脚本及版本。缺主脚本时，可依据随包规则与已提供的差异文件完成汇总和抽样，标明无法复核的源数据或单据范围。
 
 主汇总脚本：
 
@@ -37,13 +39,22 @@ metadata:
 
 1. 先运行总数核对，只生成差异文件，不做全量明细下探。默认业务时间范围为核算月整月，也可以传入 `--start-time / --end-time` 调整。
 2. 用 `scripts/summarize_diff.py` 汇总差异分布和方向。
-3. 先判断是否为跨货主抵平、跨类型抵平。
+3. 脚本中的抵平行数只作候选。按[常见模式](references/rules.md#常见模式)复核。跨货主时固定仓库、商品和业务类型，先按货主汇总；跨类型时固定货主、仓库和商品，先按类型汇总。至少两个不同组有方向相反的非零差异，入库与出库差异分别求和均为零，才列为抵平。需要明细时列出各组和方向。
 4. 从总差异文件抽取少量高优先级样例。
 5. 对样例 CSV 运行单据下探脚本。
 6. 对退货应收/无单退货，必要时按 `cost_source + cost_price + qty + amount` 分桶定位差异单据。
 7. 输出结论时先说总数和主因，再列必要的单据号。
 
-## 常用命令
+## 本机差异文件分析
+
+从本技能目录执行，输入、输出使用当期实际路径。核对 CSV 是否包含货主、仓库、货品、业务类型及双方出入数量和差异列。辅助脚本会将空数量读为零，须先识别缺列与缺值。抵平只说明该维度下差异相抵，具体错位原因仍需单据证据。
+
+```bash
+python3 scripts/summarize_diff.py --input "差异.csv"
+python3 scripts/make_priority_samples.py --input "差异.csv" --output "优先样例.csv" --limit 10
+```
+
+## Windows 原项目命令示例
 
 运行整月汇总：
 

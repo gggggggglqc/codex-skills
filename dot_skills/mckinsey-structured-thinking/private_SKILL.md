@@ -1,6 +1,6 @@
 ---
 name: mckinsey-structured-thinking
-description: 触发：当用户要求用麦肯锡结构化思维、金字塔原理、MECE、结论先行、汇报框架、方案表达、PRD/汇报/评审材料结构化，或需要把零散内容整理成清晰分层逻辑时使用。English: Use when applying McKinsey-style structured thinking, pyramid principle, MECE grouping, conclusion-first communication, or turning messy ideas into a clear top-down structure.
+description: "用麦肯锡结构化思维、金字塔原理或 MECE 重组零散材料，适用于结论先行的汇报、方案和评审提纲。"
 ---
 
 # 麦肯锡化思维
