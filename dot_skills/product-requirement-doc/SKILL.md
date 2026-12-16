@@ -1,176 +1,32 @@
 ---
 name: product-requirement-doc
-description: Generate concise Chinese product requirement documents from code, requirement notes, screenshots, prototypes, or investigation findings. Use when the user asks to do requirement research, summarize code changes into product requirements, output Word PRD/docx, draft ZenTao stories, create ZenTao requirements after confirmation, or follow the user's fixed format for 修改功能点, 历史数据处理, 产品设计, 前后端关注点, 测试关注点, 日志, 权限, 风险.
+description: "根据口述、代码、原型或调研材料起草中文产品需求、Word PRD 和禅道需求，核对修改点与历史数据处理。支持按部门规范输出、为当前用户校准或切换个人禅道写作风格。"
 ---
 
-# Product Requirement Doc
+# 产品需求文档
 
-Use this skill to turn messy inputs into a concise product requirement document and, after user confirmation, a ZenTao requirement.
+## 共同要求
 
-## Core Rules
+- 先核实用户材料、现有功能、版本与改动范围。区分已确认的业务规则、现有实现和建议。根据实际影响判断前后端，缺少依据时单列待确认项，不擅自定规则。
+- 对涉及的字段、按钮、计算和异常写清触发条件、处理及可验证结果。检查存量影响，涉及历史处理时交代范围、方式、执行时机和校验方法。未知与确认不涉及要区分。
+- 个人风格只决定表达和布局。不得借风格更改事实、删去必要条件、扩大需求、改变发布权限或引入其他项目的数据。
+- 仅整理草稿时无需禅道账号或产品 ID。修改已有需求时先核对最新正文，保留未变部分、链接、附件和验收标准。只要求增量时提供对应片段。
 
-1. Investigate before drafting. Read supplied code, notes, screenshots, prototypes, or links first. Mark unknowns as `待确认`; do not invent business rules.
-2. Produce a confirmation draft before any write operation. Do not create or update ZenTao until the user explicitly confirms.
-3. Keep the requirement concise and implementation-oriented. Prefer clear rules, scope, field changes, edge cases, and acceptance points over long background prose.
-4. Put the actual requirement content only in `3.产品设计：` when drafting a ZenTao requirement.
-5. Separate frontend and backend impact. Prefix the ZenTao title with `【前端】`, `【后端】`, or `【前端+后端】`.
-6. The title must briefly list each functional change point, separated by `；`.
-7. When creating or updating ZenTao, preserve formatting by submitting the requirement body as HTML, not plain Markdown or plain text. Use headings for the fixed sections and ordered lists for numbered requirement items.
+## 选择输出方式
 
-## Workflow
+- Word PRD 按 [Word 模板](references/word.md) 生成。个人禅道风格不自动应用到 Word 或其他文档。
+- 普通需求说明遵循用户指定的用途和篇幅。
+- 禅道草稿先按下节选风格，再使用 [禅道模板](references/zentao.md)。即使已有个人偏好，也要读取通用模板。
+- 用户要求学习样例、保存、调整或停用个人风格时，阅读 [个人风格设置](references/style.md)。单次修改文案不会改变长期设置。
 
-1. Collect inputs:
-   - Code path, branch, commit, interface, page, SQL, or class names.
-   - Requirement notes and desired behavior.
-   - ZenTao product info: `productID`, or product name to look up.
-   - Priority details if available: affected users, frequency, operation cost, urgency, value, latest launch time.
-2. Inspect evidence:
-   - For code, read relevant files and infer only what the code supports.
-   - For unclear scope, ask focused questions or mark `待确认`.
-3. Draft the requirement for user confirmation:
-   - Provide the ZenTao title.
-   - Provide the ZenTao body using the fixed template.
-   - Optionally generate a Word `.docx` when requested.
-4. After confirmation:
-   - If the user asks for ZenTao creation, use `zentao-api`.
-   - Create a Story unless the user specifies Epic or Requirement.
-   - Pass `productID`, `title`, `grade`, `pri`, and HTML-formatted `spec`.
+## 每次起草禅道需求前选择风格
 
-## ZenTao Formatting Rule
+1. 当次明确要求优先。指定部门标准版、指定独立范文、为他人代写、起草部门共用样例或无法确定归属时，默认使用通用版，不读本机个人文件。明确要求保留原文风格时按原文，仅补充此次改动。署名他人的旧需求不自动套用本机风格。
+2. 在个人账号环境中，用户为自己起草的需求（含普通的“帮我写禅道需求”）默认使用本人设置。用户明确指定本次用本人风格时也适用。多人共用系统账号时，默认通用，仅按本次明确给出的样例调整。
+3. 仅在适用本人设置时，从本技能目录运行 `python3 scripts/read_style.py self`，读取当前系统用户家目录的 `~/.config/product-requirement-doc/zentao-style.json`。Windows 可用 `py -3`。没有 Python 时按 [个人风格设置](references/style.md) 直接核对该文件。每次重新选择，不沿用上一条需求的风格，不扫描其他目录或用户。
+4. 返回 personal 时仅采纳 preferences 中的表达偏好，未指定项沿用通用版。缺失或停用时直接用通用版。无效、不可读时使用通用版，并在正文外简要说明。对仅限本次的局部要求，覆盖相应偏好即可。
+5. 交稿前按原始材料逐条核对，特别检查例外条件、数值、方向、空值、历史数据和版本。正文中不写个人配置、选择过程或样例来源。未决问题与可复制正文分开交付。
 
-When publishing to ZenTao, convert the fixed template to HTML before submission so the page keeps readable structure:
+## 禅道写入
 
-- Top-level sections `1.需求背景：` through `10.潜在风险` use `<h3>...</h3>`.
-- `一.修改功能点` and each `（n）修改功能点` use `<h4>...</h4>`.
-- Numbered items under each function point use `<ol><li>...</li></ol>`.
-- Blank non-product-design sections may be submitted as empty headings, but do not fill them with `无` or `待确认` unless the user asks.
-- Do not submit Markdown markers such as `###`, `-`, or raw line breaks only; old ZenTao may display them as one compressed paragraph.
-
-## Word Output Format
-
-When the user asks for Word output, create a `.docx` using this structure:
-
-```text
-一.修改功能点
-
-（1）修改功能点
-1.新增……
-2.调整……
-3.删除……
-
-（2）修改功能点
-1.新增……
-2.调整……
-3.删除……
-
-二.历史数据处理方法
-1.历史数据范围：……
-2.处理方式：……
-3.执行时机：……
-4.校验方法：……
-```
-
-Rules:
-- Use one `（n）修改功能点` block per functional change.
-- Inside each block, list only applicable items. If `新增`, `调整`, or `删除` has no content, omit that line.
-- Keep wording short enough for developers and testers to act on.
-
-## ZenTao Title Format
-
-Use:
-
-```text
-【后端】功能点1；功能点2
-【前端】功能点1；功能点2
-【前端+后端】功能点1；功能点2
-```
-
-Examples:
-
-```text
-【后端】销售业务日志移除工厂数据；合并推送无匹配分组策略时跳过数据
-【前端+后端】新增批量导入入口；调整导入结果展示；删除旧版校验提示
-```
-
-## ZenTao Body Template
-
-Use this exact section order:
-
-```text
-1.需求背景：
-
-（1）现状：
-
-（2）诉求/期望：
-
-
-2.优先级判定因素
-
-（0）影响人数：
-
-（1）使用频次（天级/周级/月级）：
-
-（2）单次操作成本：
-
-（3）紧急程度（一般/紧急/很紧急）：
-
-（4）需求价值（降本/增效/流程化/规范化）：
-
-（5）最晚上线时间：
-
-
-3.产品设计：
-
-一.修改功能点
-
-（1）修改功能点
-1.新增……
-2.调整……
-3.删除……
-
-二.历史数据处理方法
-1.历史数据范围：……
-2.处理方式：……
-3.执行时机：……
-4.校验方法：……
-
-
-4.后端关注点：
-
-
-5.前端关注点：
-
-
-6.测试关注点：
-
-
-7.日志需求：
-
-
-8.历史数据处理：
-
-
-9.权限管理：
-
-
-10.潜在风险
-```
-
-Default handling:
-- Put all requirement content under `3.产品设计：`.
-- Keep all other sections empty unless the user explicitly asks to fill them.
-- Do not write `无`, `待确认`, summaries, or references in non-product-design sections by default.
-
-## Confirmation Checklist
-
-Before asking the user to confirm, check:
-
-- Title prefix matches impact scope.
-- Title lists all functional change points briefly.
-- Each functional change is split into its own `（n）修改功能点`.
-- Each functional change contains only applicable `新增/调整/删除` lines.
-- Historical data handling is present.
-- Non-product-design sections are left empty unless the user explicitly asks to fill them.
-- No ZenTao write has been performed yet.
-
-For more examples and wording guidance, see `references/examples.md` only when the task needs examples.
+先交确认稿。仅在用户明确确认内容并要求创建或更新时，使用可用的禅道工具（如 zentao-api）。核对目标产品、需求 ID、版本与权限，创建默认 Story，按需确认 productID、title、grade、pri、spec 等字段。富文本按模板转换为 HTML。写后回读核对，结果不明时先查是否生效再决定是否重试。没有可用写入能力时只交付草稿并说明。
