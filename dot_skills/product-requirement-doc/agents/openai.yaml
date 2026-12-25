@@ -1,6 +1,6 @@
 interface:
-  display_name: "产品需求文档"
-  short_description: "按部门规范整理中文 PRD 和禅道需求，支持独立设置个人写作风格"
+  display_name: "产品需求与原型协作"
+  short_description: "按产品组规范写需求、核对代码和原型版本，支持个人写作偏好与本人账号交付"
   default_prompt: "用 $product-requirement-doc 将现有资料整理成中文需求草稿，列明待确认项。"
 policy:
   allow_implicit_invocation: true
