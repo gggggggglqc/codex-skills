@@ -1,0 +1,15 @@
+{
+  "title": "申请单状态流转（示意）",
+  "nodes": {
+    "draft": ["编辑中", 0, 0],
+    "review": ["待审核", 1, 0],
+    "done": ["已通过", 2, 0, "final"],
+    "cancelled": ["已取消", 0, 1, "final"]
+  },
+  "edges": [
+    ["draft", "review", "申请人", "提交"],
+    ["review", "done", "审核人", "审核通过"],
+    ["review", "draft", "审核人", "驳回", {"kind":"back","via":[[1,-0.65],[0,-0.65]]}],
+    ["draft", "cancelled", "申请人", "取消", {"kind":"stop"}]
+  ]
+}

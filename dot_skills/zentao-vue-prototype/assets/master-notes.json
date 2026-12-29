@@ -1,0 +1,12 @@
+{
+  "projects": ["sample"],
+  "batches": [
+    {"project_id":"sample","version":"1.0.0","release":"1.0","requirement":"示例需求一","owner":"产品甲",
+     "changes":[{"key":"demo/order/field/a","op":"add","base":null,"label":"A 字段","text":"A1"}]},
+    {"project_id":"sample","version":"2.0.0","release":"2.0","requirement":"示例需求二","owner":"产品乙",
+     "changes":[{"key":"demo/order/field/b","op":"add","base":null,"label":"B 字段","text":"B1"}]},
+    {"project_id":"sample","version":"3.0.0","release":"3.0","requirement":"示例需求三","owner":"产品甲",
+     "changes":[{"key":"demo/order/field/a","op":"update","base":"sample@1.0.0","label":"A 字段","text":"A2"},
+                {"key":"demo/order/field/c","op":"add","base":null,"label":"C 字段","text":"C1"}]}
+  ]
+}
