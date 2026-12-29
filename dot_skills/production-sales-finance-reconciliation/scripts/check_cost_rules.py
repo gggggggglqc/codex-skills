@@ -62,6 +62,40 @@ CENT = Decimal('0.01')
 MICRO = Decimal('0.000001')
 
 
+# 字段顺序与导出的明细一致。相同字段在三张表里的业务含义不同。
+HEADERS = {
+    'rule8': {
+        'side': '核对来源', 'factory': '工厂编码', 'warehouse': '发料仓编码',
+        'material': '物料编码', 'district': '区域编码', 'org': '核算组织编码',
+        'doc': '领料单号或生产成本根行编号', 'row_id': '明细编号',
+        'source': '实际成本来源编码', 'expected_source': '应取成本来源编码',
+        'qty': '领用数量', 'amount': '领用金额（元）', 'left': '实际单价（元）',
+        'right': '应取单价（元）', 'diff': '单价差额（实际减应取）',
+        'diff_2dp': '单价差额（保留两位小数）', 'status': '核对结论', 'issues': '差异或待核原因',
+    },
+    'rule9': {
+        'factory': '工厂编码', 'main': '主产品产出成本', 'coproduct': '副产品产出成本',
+        'picks': '直接领料成本', 'labor': '人工费', 'workshop': '制造费用', 'outside': '委外加工费',
+        'left': '产出合计', 'right': '投入合计', 'diff': '差额（产出减投入）',
+        'diff_2dp': '差额（保留两位小数）', 'status': '核对结论', 'issues': '差异或待核原因',
+    },
+    'rule9_roots': {
+        'factory_code': '工厂编码', 'warehouse_code': '完工仓编码', 'source_id': '来源编号',
+        'cost_detail_id': '成本明细编号', 'material_code': '物料编码', 'product_type': '产品类型',
+        'status': '成本计算状态', 'reduce_status': '成本还原状态', 'total_cost': '生产总成本',
+        'labor_cost': '人工费', 'workshop_cost': '制造费用', 'outside_cost': '委外加工费',
+        'children': '直接领料行数', 'priced': '已有领料金额的行数', 'picks': '直接领料成本',
+        'source': '数据来源',
+    },
+}
+
+
+def export_csv(path, rows):
+    headers = HEADERS[path.stem]
+    translated = ({headers[key]: value for key, value in row.items()} for row in rows)
+    write_csv(path, translated, list(headers.values()))
+
+
 def result(left, right, issues):
     diff = left-right if left is not None and right is not None else None
     cents = None if diff is None else diff.quantize(CENT, rounding=ROUND_HALF_UP)
@@ -202,7 +236,7 @@ def run(db, args, rule, start, end):
         return fetch(db,[Query(name,sql,params)])
     if rule==9:
         rows=read('roots',ROOTS,start)
-        write_csv(args.output/'rule9_roots.csv',rows,list(rows[0]) if rows else ['cost_detail_id'])
+        export_csv(args.output/'rule9_roots.csv', rows)
         return balance(rows)
     prev=(start-timedelta(days=1)).isoformat()[:7]
     data={'finance':read('finance',FINANCE,start,end),'picks':read('picks',PICKS,start),
@@ -237,9 +271,8 @@ def main():
         try:
             with closing(connect(read_timeout=600)) as db:
                 rows=run(db,args,rule,start,end)
-            fields=list(dict.fromkeys(k for r in rows for k in r)) or ['status','issues']
             file=f'rule{rule}.csv'
-            write_csv(args.output/file,rows,fields)
+            export_csv(args.output/file, rows)
             counts=Counter(r['status'] for r in rows)
             state=status(len(rows),counts['DIFF'],counts['REVIEW'])
             note=f"一致 {counts['MATCH']}，差异 {counts['DIFF']}，待核 {counts['REVIEW']}"

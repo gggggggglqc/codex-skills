@@ -52,3 +52,24 @@ class CostRules(unittest.TestCase):
         self.assertEqual(balance([main,main])[0]['status'],'REVIEW')
         self.assertEqual(balance([dict(main,priced=0)])[0]['status'],'REVIEW')
         self.assertEqual(balance([]),[])
+
+    def test_chinese_export_headers(self):
+        import csv
+        from tempfile import TemporaryDirectory
+        from check_cost_rules import export_csv, HEADERS
+        with TemporaryDirectory() as folder:
+            for name, rows, label in (
+                ('rule8', self.check(), '实际单价（元）'),
+                ('rule9', [{'factory':'A', 'left':D('1.001'), 'status':'DIFF'}], '产出合计'),
+                ('rule9_roots', [{'status':20, 'source':'roots'}], '成本计算状态'),
+            ):
+                path = Path(folder)/(name+'.csv')
+                for records in (rows, []):
+                    export_csv(path, records)
+                    with path.open(encoding='utf-8-sig', newline='') as f:
+                        header, *body = csv.reader(f)
+                    self.assertIn(label, header)
+                    self.assertNotRegex(''.join(header), '[A-Za-z_]')
+                    self.assertEqual(len(set(header)), len(HEADERS[name]))
+                    self.assertEqual(body, [['' if row.get(k) is None else str(row[k])
+                                             for k in HEADERS[name]] for row in records])

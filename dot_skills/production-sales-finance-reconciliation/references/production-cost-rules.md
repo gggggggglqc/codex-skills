@@ -23,4 +23,4 @@ python3 scripts/check_cost_rules.py --month YYYY-MM --rule 8 --water-flags 当�
 
 ## 输出
 
-查看 核对摘要.md、summary.json、rule8.csv、rule9.csv 和 rule9_roots.csv。left 为实际单价或产出，right 为应取单价或投入。DIFF 为差异，REVIEW 为待核，MATCH 仅代表当前实际覆盖；取数失败、无样本分别列示。先说明版本生效情况、实际覆盖和不可核部分，再列差异与单据。
+查看 核对摘要.md、summary.json、rule8.csv、rule9.csv 和 rule9_roots.csv。三个结果文件和据此制作的 Excel 均使用中文表头，按脚本 `HEADERS` 的分表映射原样输出，空表保留全部列。规则 8 单价差额为实际单价减应取单价，规则 9 金额差额为产出合计减投入合计。根行明细的成本计算状态与汇总表的核对结论分开列示。水口清单的输入字段保持不变。DIFF 为差异，REVIEW 为待核，MATCH 仅代表当前实际覆盖；取数失败、无样本分别列示。先说明版本生效情况、实际覆盖和不可核部分，再列差异与单据。
