@@ -1,0 +1,4 @@
+interface:
+  display_name: "产品培训手册"
+  short_description: "按 随包图文模板，将本版更新与操作步骤编成可编辑培训 PPT"
+  default_prompt: "使用 $product-training-manual 为当前产品版本生成图文培训手册。"
