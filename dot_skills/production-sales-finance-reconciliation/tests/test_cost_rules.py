@@ -94,3 +94,18 @@ class Rule9Workbook(unittest.TestCase):
             self.assertEqual(book.worksheets[2]['C2'].value, '1234567890123456789')
             self.assertIsNone(book.worksheets[2]['I2'].value)
             book.close()
+            draft = out/'规则9钉钉回复.txt'
+            self.assertIn('有待核项', draft.read_text(encoding='utf-8'))
+            for rows, expected in [
+                ([], '无可比记录'),
+                ([dict(factory='A', status='MATCH')], '已核范围内一致'),
+                ([dict(factory='A', status='DIFF', diff=D('0.000002'), diff_2dp=D('0'))], '仅有尾差'),
+                ([dict(factory='A', status='DIFF', diff_2dp=D('-12.34')),
+                  dict(factory='B', status='DIFF', diff_2dp=D('12.34'))], '产出比投入多 12.34 元'),
+            ]:
+                export_csv(out/'rule9.csv', rows)
+                export_rule9_excel(out, '2026-01')
+                body = draft.read_text(encoding='utf-8')
+                self.assertIn(expected, body)
+                self.assertTrue(3 <= len(body.splitlines()) <= 8)
+                self.assertEqual(body.splitlines()[-1], '—— 小钉自动核对')

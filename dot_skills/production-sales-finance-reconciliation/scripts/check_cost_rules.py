@@ -106,6 +106,8 @@ def export_rule9_excel(out, month, factories=None):
     cover.title = '说明'
     cover.sheet_view.showGridLines = False
     counts = Counter()
+    differences = []
+    tails = []
     seen = set()
     labels = {'MATCH': '一致', 'REVIEW': '待核', 'DIFF': '有差异'}
     for key, title, widths, amounts in (
@@ -129,8 +131,11 @@ def export_rule9_excel(out, month, factories=None):
                     state = row[11]
                     counts[state] += 1
                     row[11] = labels[state]
+                    if state == 'DIFF' and row[10]:
+                        differences.append((abs(row[10]), row[0], row[10]))
                     if state == 'DIFF' and row[10] == 0:
                         counts['tail'] += 1
+                        tails.append(abs(row[9]))
                         row[12] = row[12] or '原值有尾差，按分为零'
                 else:
                     for i in (12, 13):
@@ -159,6 +164,38 @@ def export_rule9_excel(out, month, factories=None):
         cover.row_dimensions[i].height = max(40, 20 * (1 + len(line)//55))
     path = out / f"{month.replace('-', '年')}月_产销核算_规则9实际还原平衡核对_{date.today():%Y%m%d}.xlsx"
     book.save(path)
+    if not seen:
+        verdict = '无可比记录'
+    elif differences:
+        verdict = '按分仍有差异'
+    elif missing or counts['REVIEW']:
+        verdict = '有待核项，暂不能判定整体一致'
+    elif counts['tail']:
+        verdict = '仅有尾差，各厂差额按分均为零'
+    else:
+        verdict = '已核范围内一致'
+    body = [f'{month} 规则9实际成本还原核对，{verdict}。']
+    if seen:
+        coverage = f'共核对 {len(seen)} 家工厂'
+        if differences or counts['REVIEW'] or missing:
+            coverage += f"，按分有差异 {len(differences)} 家，尾差 {len(tails)} 家，待核 {counts['REVIEW']} 家"
+        elif tails:
+            coverage += f'，其中 {len(tails)} 家存在尾差，最大绝对差额为 {max(tails):,.6f} 元'
+        else:
+            coverage += '，各厂产出与投入的差额均为零'
+        body.append(coverage + '。')
+    if differences:
+        amount, factory, delta = max(differences)
+        direction = '多' if delta > 0 else '少'
+        body.append(f'按分差额最大的是 {factory}，产出比投入{direction} {amount:,.2f} 元。')
+    if missing:
+        body.append(f'另有 {len(missing)} 家工厂缺少根行，请核实取数范围。')
+    if seen:
+        body.append('详见 Excel「规则9汇总」和「规则9根行明细」。')
+    else:
+        body.append('请核实账期、工厂范围及实际成本还原数据。')
+    body.extend([f'技能版本：{VERSION}', '—— 小钉自动核对'])
+    (out / '规则9钉钉回复.txt').write_text('\n'.join(body) + '\n', encoding='utf-8')
     return path
 
 
