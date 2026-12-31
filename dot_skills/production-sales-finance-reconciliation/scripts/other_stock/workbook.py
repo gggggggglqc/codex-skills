@@ -6,6 +6,7 @@ from decimal import Decimal as D
 
 from openpyxl import Workbook
 
+from deliverables import date_stamp, month_label, write_narrative, write_reply
 from reporting import Report, NUMBER, decimal, status, style_table
 from .compare import GROUPS, AMOUNT, NAME, RULE, CENT
 
@@ -62,7 +63,7 @@ def summarize(rows, metric):
     return state, len(both), left, right, delta, reasons
 
 
-def build(directory, month, district, evidence):
+def build(directory, month, district, evidence, *, stamp=None):
     from append_project_purchase import append_q21
     wb = Workbook()
     wb.active.title = "核对总览"
@@ -212,4 +213,13 @@ def build(directory, month, district, evidence):
                     status_col=columns.index("结论")+1 if "结论" in columns else None, height=38 if "结论" in columns else 24)
     report.excel(wb["核对总览"])
     report.markdown(directory/"核对摘要.md")
+    effective = date_stamp(None, stamp)
+    meta = [("账期", month_label(month)), ("区域", str(district)),
+            ("核对范围", "Q01–Q20 其他出入库及 Q21 项目组自采，按单号、仓库、货主、物料和单位逐组核对"),
+            ("报告日期", f"{effective[:4]}-{effective[4:6]}-{effective[6:]}")]
+    attention = [f"- {row[0]}（{row[1]}）：{row[6] or row[2]}" for row in report.ordered()
+                 if row[1] not in ("一致", "暂核一致", "无可比记录")]
+    sections = [("需关注项", attention)] if attention else None
+    write_narrative(report, directory/"核对报告.md", meta=meta, sections=sections)
+    write_reply(report, directory/"钉钉回复.txt", month, "其他出入库日志", tab="核对总览")
     return wb

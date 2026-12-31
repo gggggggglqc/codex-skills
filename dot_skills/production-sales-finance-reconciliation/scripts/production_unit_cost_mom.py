@@ -175,7 +175,10 @@ def main():
     parser.add_argument("--material")
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--json-only", action="store_true", help="跳过同名 Excel 工作簿")
+    parser.add_argument("--stamp", help="报告日期 YYYYMMDD，默认取今天")
     args = parser.parse_args()
+    if args.stamp and (len(args.stamp) != 8 or not args.stamp.isdigit()):
+        parser.error("--stamp 需为 YYYYMMDD")
     if args.out.suffix.lower() == ".xlsx":
         parser.error("--out 请指定 JSON 文件，工作簿自动另存")
     current = date.fromisoformat(args.month + "-01")
@@ -192,7 +195,7 @@ def main():
         json.dump(result, output, ensure_ascii=False, default=str, indent=2)
     if not args.json_only:
         from production_cost_report import render
-        render(result, args.out.with_suffix(".xlsx"))
+        render(result, args.out.with_suffix(".xlsx"), stamp=args.stamp)
 
 
 if __name__ == "__main__":

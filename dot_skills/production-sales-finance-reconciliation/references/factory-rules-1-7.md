@@ -2,7 +2,7 @@
 
 水口及领料取价一致性、生产投入产出平衡见[扩展规则8、9](production-cost-rules.md)，使用独立脚本，不改变本入口的默认范围。
 
-用本包的 [check_factory_rules.py](../scripts/check_factory_rules.py) 核对业务日期、成本月、工厂、关联单据或明细、物料和基本单位。连接及依赖按[运行说明](workspace.md)配置，使用 ERP 只读连接。以下命令从技能包根目录执行，`--output` 指向一个新目录。
+用本包的 [check_factory_rules.py](../scripts/check_factory_rules.py) 核对业务日期、成本月、工厂、关联单据或明细、物料和基本单位。连接及依赖按[运行说明](workspace.md)配置，使用 ERP 只读连接。以下命令从技能包根目录执行，`--output` 指向一个新目录。运行后自动生成 1–7 项工作簿（`YYYY年M月_产销核算_1-7项核对_<日期>.xlsx`）、`核对报告.md` 与 `钉钉回复.txt`，可用 `--stamp YYYYMMDD` 固定日期戳。
 
 ```bash
 python scripts/check_factory_rules.py --month 2026-11 --output ./results/factory-2026-11

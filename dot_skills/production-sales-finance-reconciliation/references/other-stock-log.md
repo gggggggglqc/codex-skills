@@ -6,7 +6,7 @@
 
 1. 用下表和 `fms_cost.psi_other_stock_group_config` 的分组、方向、单据类型、原因、备注、货主、状态确定映射。全量核对先以适用的工厂其他出入库同步配置、目标期实际 FMS 分组及凭证关联取并集，检查取数名单覆盖。清单外分组按生效配置确认来源、仓库货主范围和取价；缺映射时列出分组和未验证环节。
 2. B01 按报残来源、仓库、货主、物料与单位对正品出库和残品入库。B02 按调拨来源核期初在途＋本期调出－正常入库－拒收－货损＝期末在途。B03 按原维修单、仓库、物料追残品出库和对应返回，列跨期未回、部分返回与报废。可解释的跨期、零价、无策略或未推凭证保留证据。
-3. 在技能根目录运行 `python scripts/reconcile_other_stock.py --month YYYY-MM --district <区域编码> --out <新输出目录>`，按账务日期提取 Q01–Q20，Q21 另核适用工厂同步覆盖的各区域，生成汇总和明细。复用同范围当期冻结取数时附加 `--analyze-only`。交付检查总览、编号、数量、成本、IMC 页都有 Q21，即使当期无业务。
+3. 在技能根目录运行 `python scripts/reconcile_other_stock.py --month YYYY-MM --district <区域编码> --out <新输出目录>`，按账务日期提取 Q01–Q20，Q21 另核适用工厂同步覆盖的各区域，生成汇总和明细。复用同范围当期冻结取数时附加 `--analyze-only`。交付检查总览、编号、数量、成本、IMC 页都有 Q21，即使当期无业务。脚本同时生成同名工作簿、`核对报告.md` 与 `钉钉回复.txt`，可用 `--stamp YYYYMMDD` 固定日期戳。
 4. 凭证取数用 `python scripts/extract_other_stock_vouchers.py --month YYYY-MM --fiscal-period YYYY.MM --org <组织> --book <账簿> --out <新目录>`。按[分组发生额与凭证](inventory-balance.md#分组发生额与凭证)复核金额、借贷方向、科目和核算维度。提取结果中的 `period_logs` 是当期日志全体，`batch_relations` 与 `peer_logs` 提供同批其他日志。
 
 | 规则 | 库存侧取数 | 数量 |

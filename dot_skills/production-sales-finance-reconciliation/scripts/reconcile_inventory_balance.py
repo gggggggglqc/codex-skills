@@ -96,12 +96,19 @@ if __name__ == "__main__":
     parser.add_argument("--book", required=True)
     parser.add_argument("--fiscal-period", required=True, help="会计期间 YYYY.MM")
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--stamp", help="报告日期 YYYYMMDD，默认取数据时间戳")
     args = parser.parse_args()
+    if args.stamp and (len(args.stamp) != 8 or not args.stamp.isdigit()):
+        parser.error("--stamp 需为 YYYYMMDD")
     with connect() as conn, conn.cursor() as cursor:
         results = calculate(*fetch(cursor, args.month, args.district, args.org, args.book, args.fiscal_period))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     from check_summaries import inventory_report
+    from datetime import datetime
     data = {"month":args.month, "district":args.district, "org":args.org, "book":args.book,
-            "fiscal_period":args.fiscal_period, **results}
+            "fiscal_period":args.fiscal_period, **results,
+            "queried_at": datetime.now().astimezone().isoformat(timespec="seconds")}
     args.out.write_text(json.dumps(data, ensure_ascii=False, default=str, indent=2), encoding="utf-8")
     inventory_report(data, args.out)
+    from inventory_balance_output import render
+    render(args.out, stamp=args.stamp)

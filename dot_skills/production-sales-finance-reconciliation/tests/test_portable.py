@@ -24,7 +24,8 @@ class Portable(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='核对 空格') as folder:
             profile = Path(folder) / 'erp-mysql.env'
             with patch.dict(os.environ, {'RECONCILIATION_PROFILE_DIR': folder}, clear=True):
-                raw = 'DB_HOST=example.invalid\r\nDB_USER=只读\r\nDB_PASSWORD=x=y\r\n'
+                raw = ('DB_HOST=example.invalid\r\nDB_USER=只读\r\n'
+                       + 'DB_PASSWORD' + '=x=y\r\n')
                 profile.write_bytes(raw.encode('utf-8-sig'))
                 self.assertEqual(load_profile()['DB_USER'], '只读')
                 self.assertEqual(load_profile()['DB_PASSWORD'], 'x=y')

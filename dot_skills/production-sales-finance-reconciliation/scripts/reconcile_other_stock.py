@@ -16,7 +16,10 @@ def main():
     parser.add_argument("--district", required=True, type=int, help="Q01–Q20 IMC 区域编码")
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--analyze-only", action="store_true", help="复用该输出目录的同月份冻结取数")
+    parser.add_argument("--stamp", help="报告日期 YYYYMMDD，默认取今天")
     args = parser.parse_args()
+    if args.stamp and (len(args.stamp) != 8 or not args.stamp.isdigit()):
+        parser.error("--stamp 需为 YYYYMMDD")
     first = date.fromisoformat(args.month + "-01")
     last = date(first.year + (first.month == 12), first.month % 12 + 1, 1)
     scope = {"month": args.month, "district": args.district}
@@ -48,8 +51,9 @@ def main():
         meta.write_text(json.dumps(scope), encoding="utf-8")
     compare.run()
     coupling.run()
-    book = workbook.build(args.out, args.month, args.district, evidence)
-    book.save(args.out / f"{args.month}_其他出入库核对.xlsx")
+    book = workbook.build(args.out, args.month, args.district, evidence, stamp=args.stamp)
+    from deliverables import save as save_book
+    save_book(book, args.out / f"{args.month}_其他出入库核对.xlsx", args.stamp)
 
 
 if __name__ == "__main__":

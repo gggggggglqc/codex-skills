@@ -27,4 +27,4 @@
 运行 `python scripts/production_unit_cost_mom.py --month YYYY-MM --out 生产单价环比.json` 取数及计算。支持 `--factory`、`--warehouse`、`--material`。使用 `erp-mysql` 只读连接，输出单品汇总、同工厂仓明细、下级领用和根行覆盖数。实绩保存在本地结果目录。
 
 
-默认同时生成同名 Excel，传 `--json-only` 可仅保留 JSON。用现有结果重新排版可运行 `python scripts/production_cost_report.py 生产单价环比.json 环比预览.xlsx`，沿用原始月份和范围。历史 JSON 所含物料范围以原取数为准，不能通过重排补齐旧版未提取的物料。
+默认同时生成同名 Excel、`核对报告.md` 与 `钉钉回复.txt`，传 `--json-only` 可仅保留 JSON（仍生成报告与回复草稿），可用 `--stamp YYYYMMDD` 固定日期戳。用现有结果重新排版可运行 `python scripts/production_cost_report.py 生产单价环比.json 环比预览.xlsx`，沿用原始月份和范围。历史 JSON 所含物料范围以原取数为准，不能通过重排补齐旧版未提取的物料。

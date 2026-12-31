@@ -271,6 +271,7 @@ def parse_args():
                         help='财务完工生效日，默认 2026-12-01')
     parser.add_argument('--start-date', type=date.fromisoformat, help='指定首日，规则 1、7 可限定月内日期')
     parser.add_argument('--end-date', type=date.fromisoformat, help='指定末日（含），规则 1、7 可限定月内日期')
+    parser.add_argument('--stamp', help='输出文件名日期戳 YYYYMMDD，默认取数据查询日期')
     for flag, label in (('factory', '工厂'), ('warehouse', '仓库'), ('material', '物料')):
         parser.add_argument(f'--{flag}', action='append', help=f'{label}编码，可重复')
     args = parser.parse_args()
@@ -286,6 +287,8 @@ def parse_args():
     args.rule = sorted(set(args.rule or range(1, 8)))
     if not args.month_start <= args.start < args.end <= month_end:
         parser.error('业务起止日必须位于所选账期')
+    if args.stamp and not re.fullmatch(r'\d{8}', args.stamp):
+        parser.error('--stamp 应为 YYYYMMDD')
     if (args.start != args.month_start or args.end != month_end) and set(args.rule) - {1, 7}:
         parser.error('按月成本规则 2–6 要求完整业务月')
     for codes in (args.factory, args.warehouse, args.material):
@@ -339,6 +342,8 @@ def main():
                                              encoding='utf-8')
     from check_summaries import factory_report
     factory_report(summary, args.output)
+    from factory_rules_output import render
+    render(args.output / 'summary.json', out_dir=args.output, stamp=args.stamp)
     print(f"{args.output}\n技能版本：{version}")
     return int(failed)
 

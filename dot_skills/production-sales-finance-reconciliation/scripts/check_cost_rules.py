@@ -4,7 +4,7 @@ import csv
 import json
 from collections import Counter, defaultdict
 from contextlib import closing
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
@@ -96,9 +96,10 @@ def export_csv(path, rows):
     write_csv(path, translated, list(headers.values()))
 
 
-def export_rule9_excel(out, month, factories=None):
+def export_rule9_excel(out, month, factories=None, stamp=None):
     """用同批 CSV 生成规则 9 工作簿，不再查库。"""
     from openpyxl import Workbook
+    from deliverables import month_label, save as save_book
     from reporting import NUMBER, style_table, title_line
 
     book = Workbook()
@@ -162,8 +163,8 @@ def export_rule9_excel(out, month, factories=None):
     for i, line in enumerate(lines, 1):
         title_line(cover, i, line, 16, main=i == 1)
         cover.row_dimensions[i].height = max(40, 20 * (1 + len(line)//55))
-    path = out / f"{month.replace('-', '年')}月_产销核算_规则9实际还原平衡核对_{date.today():%Y%m%d}.xlsx"
-    book.save(path)
+    path = out / f"{month_label(month)}_产销核算_规则9实际还原平衡核对_{stamp or date.today().strftime('%Y%m%d')}.xlsx"
+    save_book(book, path, stamp)
     if not seen:
         verdict = '无可比记录'
     elif differences:
@@ -353,6 +354,44 @@ def run(db, args, rule, start, end):
     return pricing(data,args.month,flags(args.water_flags,args.month),args.water_source)
 
 
+def deliver(out, month, summary, stamp=None):
+    from deliverables import date_stamp, merge_reports, month_label, write_deliverables
+    from cost_rules_output import render as render_rule8, rule9_report, render_rule9_report
+    out = Path(out)
+    final_stamp = date_stamp(summary.get('queried_at'), stamp)
+    ok8 = (any(item['rule'] == 8 and item['state'] != 'ERROR' for item in summary['rules'])
+           and (out/'rule8.csv').exists())
+    ok9 = (any(item['rule'] == 9 and item['state'] != 'ERROR' for item in summary['rules'])
+           and (out/'rule9.csv').exists())
+    rule9_xlsx = export_rule9_excel(out, month, stamp=final_stamp) if ok9 else None
+    result = {'stamp': final_stamp, 'rule8': None, 'rule9': None}
+    if ok8 and ok9:
+        r8 = render_rule8(out, out_dir=out, stamp=final_stamp, deliver=False)
+        r9 = rule9_report(out, month)
+        scope = (f"{month} 生产成本专项联查。全月、所有工厂。规则8按来源逐行核价，不汇总单价；"
+                 "规则9按工厂核金额，保留原差与分位差。")
+        merged = merge_reports(f"{month_label(month)} 生产成本专项核对", scope, [r8['report_obj'], r9])
+        files = [Path(r8['xlsx']).name, Path(rule9_xlsx).name]
+        write_deliverables(out, month, '生产成本专项核对', merged, stamp=final_stamp,
+                           tab='各专项工作簿核对总览',
+                           meta=[('核算月份', month_label(month)),
+                                 ('范围', '规则8 领料取价、规则9 实际成本还原联查'),
+                                 ('数据文件', 'rule8.csv、rule9.csv')],
+                           sections=[('结果文件', [f"- {name}" for name in files] +
+                                       ['- 逐行数据：rule8.csv、rule9.csv、rule9_roots.csv',
+                                        '- 各专项明细分别见对应工作簿的核对总览与明细页签。'])],
+                           notes=['本报告由技能内置脚本按 rule8.csv、rule9.csv 合并生成。',
+                                  '规则9既有工作簿与「规则9钉钉回复.txt」同时保留；全程只读，未修改业务数据。'])
+        result['rule8'] = r8['xlsx']
+        result['rule9'] = str(rule9_xlsx)
+    elif ok8:
+        result['rule8'] = render_rule8(out, out_dir=out, stamp=final_stamp)['xlsx']
+    elif ok9:
+        render_rule9_report(out, month)
+        result['rule9'] = str(rule9_xlsx)
+    return result
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--month',required=True)
@@ -360,14 +399,17 @@ def main():
     parser.add_argument('--water-flags',type=Path)
     parser.add_argument('--water-source',type=int)
     parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--stamp',help='输出文件名日期戳 YYYYMMDD，默认取数据查询日期')
     args=parser.parse_args()
     if args.water_source==4:
         parser.error('上月结存价来源不能是计价方法核算')
+    if args.stamp and (len(args.stamp)!=8 or not args.stamp.isdigit()):
+        parser.error('--stamp 应为 YYYYMMDD')
     start=date.fromisoformat(args.month+'-01')
     end=(start+timedelta(days=32)).replace(day=1)
     args.output.mkdir(parents=True,exist_ok=False)
     report=Report(args.month+' 生产成本专项','全月、所有工厂。规则8按来源逐行核价，不汇总单价；规则9按工厂核金额，保留原差与分位差。')
-    summary={'month':args.month,'version':VERSION,'rules':[]}
+    summary={'month':args.month,'version':VERSION,'queried_at':datetime.now().astimezone().isoformat(timespec='seconds'),'rules':[]}
     failed=False
     for rule in sorted(set(args.rule or [8,9])):
         title='8 领料取价' if rule==8 else '9 生产投入产出'
@@ -389,8 +431,7 @@ def main():
             summary['rules'].append(dict(rule=rule,state='ERROR',error_type=type(e).__name__))
     report.markdown(args.output/'核对摘要.md')
     (args.output/'summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2),encoding='utf-8')
-    if any(item['rule'] == 9 and item['state'] != 'ERROR' for item in summary['rules']):
-        export_rule9_excel(args.output, args.month)
+    deliver(args.output, args.month, summary, args.stamp)
     print(json.dumps(summary,ensure_ascii=False))
     return int(failed)
 

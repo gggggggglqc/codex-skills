@@ -1,0 +1,13 @@
+{
+  "object": "申请单",
+  "mode": "new",
+  "baseline": "纯演示，不代表实际业务",
+  "sources": {"R1":{"kind":"requirement","ref":"示例需求第 1 条"}},
+  "nodes": {"编辑中":[0,0],"待审核":[1.2,0],"已通过":[2.4,0,"final"]},
+  "after": {
+    "T1":{"from":"编辑中","role":"申请人","action":"提交","when":"必填项齐全","to":"待审核","result":"生成审核任务","refs":["R1"]},
+    "T2":{"from":"待审核","role":"审核人","action":"通过","when":"有审核权限","to":"已通过","result":"结束审核","refs":["R1"]},
+    "T3":{"from":"待审核","role":"审核人","action":"驳回","when":"填写驳回原因","to":"编辑中","result":"允许修改重提","refs":["R1"],"layout":{"kind":"back","via":[[1.2,-0.65],[0,-0.65]]}},
+    "T4":{"from":"编辑中","role":"申请人","action":"提交","when":"缺少必填项","to":"编辑中","result":"提示补齐必填项","blocked":true,"refs":["R1"]}
+  }
+}

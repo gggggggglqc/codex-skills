@@ -25,7 +25,7 @@ python scripts/analyze_amortization.py --source ./run/amortization-source.json -
   }
   ```
 
-- 可用 `--previous-analysis` 读取同范围上期分析作差额参照。上期文件可省略。
+- 可用 `--previous-analysis` 读取同范围上期分析作差额参照。上期文件可省略。分析结束自动生成 `YYYY年M月_产销核算_摊销核对_<日期>.xlsx`（9 页签）、`核对报告.md`、`钉钉回复.txt` 及 `.摘要.md`；可用 `--stamp YYYYMMDD` 固定日期戳。
 
 ## 口径
 

@@ -81,8 +81,10 @@ def numeric(value):
 
 
 def card_result(card, details, rule, configs, fiscal, cutoff, close_time):
+    # 维度来源为卡片时，配置里的固定维度只是占位（常见 2_&_），不参与解析。
     mappings = {(row['wait_share_subject_code'], row['wait_share_accounting_dimension_source'],
-                 canon(row['wait_share_accounting_dimension'])) for row in configs}
+                 canon(row['wait_share_accounting_dimension'])
+                 if row['wait_share_accounting_dimension_source'] == 0 else '') for row in configs}
     if rule is None or len(mappings) != 1:
         raise ValueError('策略或待摊科目与维度映射缺失或不唯一')
     subject, dimension_source, fixed_dimension = next(iter(mappings))
@@ -301,6 +303,7 @@ def main(argv=None):
     parser.add_argument('--source', required=True, type=Path)
     parser.add_argument('--previous-analysis', type=Path, help='可选同范围的上期分析，仅供差额对照')
     parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--stamp', help='可选 YYYYMMDD，覆盖交付文件日期戳')
     args = parser.parse_args(argv)
     source = json.loads(args.source.read_text(encoding='utf-8'))
     prior = json.loads(args.previous_analysis.read_text(encoding='utf-8')) if args.previous_analysis else None
@@ -309,6 +312,8 @@ def main(argv=None):
     args.output.write_text(json.dumps(results, ensure_ascii=False, indent=2, default=str) + '\n', encoding='utf-8')
     from check_summaries import asset_report
     asset_report(results, args.output)
+    from amortization_output import render
+    render(args.output, args.source, out_dir=args.output.parent, stamp=args.stamp)
     summaries = results['ordinary'] + results['special']
     print(json.dumps(dict(finance_basis=results['finance_basis'], statuses=Counter(row['status'] for row in summaries),
                           voucher_checks=len(results['voucher_checks']), issues=len(results['issues'])), ensure_ascii=False))

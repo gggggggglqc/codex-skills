@@ -156,5 +156,56 @@ class ReportTests(unittest.TestCase):
         self.assertIn("仅取数",(self.out/"取数说明.md").read_text(encoding="utf-8"))
 
 
+
+class DeliverableTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.out = Path(tmp.name)
+
+    def test_overview_links_to_later_sheet(self):
+        from deliverables import overview, save, sheet, workbook
+        from reporting import Report
+        report = Report("示例核对", "范围说明")
+        report.add("甲", "一致", "左 / 右", 1, 1, 0, detail="明细")
+        book = workbook()
+        overview(book, report)
+        sheet(book, "明细", ["项目", "值"], [["甲", 1]])
+        path = save(book, self.out / "book.xlsx")
+        ws = load_workbook(path)["核对总览"]
+        self.assertEqual(ws["H5"].hyperlink.location, "'明细'!A1")
+
+    def test_workbook_bytes_are_deterministic(self):
+        from deliverables import save, sheet, workbook
+        paths = []
+        for name in ('a.xlsx', 'b.xlsx'):
+            book = workbook()
+            sheet(book, '明细', ['项目', '值'], [['甲', Decimal('1.50')]])
+            paths.append(save(book, self.out / name))
+        self.assertEqual(paths[0].read_bytes(), paths[1].read_bytes())
+        stamped = []
+        for name in ('甲_20261231.xlsx', '乙_20261231.xlsx'):
+            book = workbook()
+            sheet(book, '明细', ['项目', '值'], [['甲', Decimal('1.50')]])
+            stamped.append(save(book, self.out / name))
+        self.assertEqual(stamped[0].read_bytes(), stamped[1].read_bytes())
+
+    def test_merge_reports_and_reply(self):
+        from deliverables import merge_reports, month_label, reply_text, standard_xlsx
+        from reporting import Report
+        first = Report("甲专项", "范围甲")
+        first.add("8 领料取价 · 财务领料", "一致", "实际 / 应取", 1, 1, 0, detail="rule8.csv")
+        second = Report("乙专项", "范围乙")
+        second.add("9 实际还原 A", "一致", "产出 / 投入", 2, 2, 0, detail="rule9.csv")
+        merged = merge_reports("2026年11月 生产成本专项核对", "联查范围", [first, second])
+        self.assertEqual([row[0] for row in merged.ordered()],
+                         ["8 领料取价 · 财务领料", "9 实际还原 A"])
+        reply = reply_text(merged, "2026-11", "生产成本专项核对", tab="各专项工作簿核对总览")
+        self.assertIn("2026年11月 生产成本专项核对核对完成", reply)
+        self.assertIn("各专项工作簿核对总览", reply)
+        self.assertEqual(month_label("2026-11"), "2026年11月")
+        self.assertEqual(standard_xlsx("2026-11", "固资核对", "20261231"),
+                         "2026年11月_产销核算_固资核对_20261231.xlsx")
+
 if __name__ == "__main__":
     unittest.main()

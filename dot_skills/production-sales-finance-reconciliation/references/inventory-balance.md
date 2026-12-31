@@ -7,7 +7,7 @@
 1. 取目标计价月的 IMC 存货收发存及结存，验证计价完成情况。区域存货成本管理期末金额取 `erp_cost.district_stock_cost.surplus_amount`，收发存明细从 `erp_cost.district_inventory_cost_details` 取。根据当月结账输出确认期初、期末结存行及收发调整行的实际标记。区域汇总没有仓库或货主时按共同维度核。期末结存行、结转行和发生额按各自用途取数，复核明细汇总与库存成本表的差额。
 2. 按业务方向分别核期初＋本期收入－本期发出±未计入收发的调整＝期末，核数量和金额。目标期与上期均有有效快照时，核上期期末与本期期初。差异追溯到物料、在途、期初、成本调整、货主范围或未结账数据。
 3. 对齐计价月与会计期间、核算组织与产销核算账簿、本位币。总账取科目余额表中科目编码等于 `1403.01`、核算维度为空的余额行，检查导出中的「空」为真实的空维度。总账期末净额＝期末借方余额－期末贷方余额。已结账时可用 `fms_bill.term_start_balance` 对应期间的 `term_end_standard_currency_balance_debit`、`term_end_standard_currency_balance_credit` 验证，并以期初净额及过账分录勾稽。未结账时以科目余额表查询结果为准。差额＝同范围 IMC 期末结存金额－总账期末净额。若缺总账余额行或缺同范围数据，保留已得金额并注明缺数侧及所需数据。
-4. 可运行 `python scripts/reconcile_inventory_balance.py --month YYYY-MM --district <区域编码> --org <组织> --book <账簿> --fiscal-period YYYY.MM --out <文件.json>`，取 IMC 期初、收入、发出、期末、库存成本表与总账空维度余额。未结账的过账分录滚算值作为暂核证据，并对余额表查询结果。下钻先按物料、仓库／区域与进出方向对齐，再按类型、原因和货主查差异。追抵消时分别保留原单和对应抵消单，查同单跨货主、跨类型、跨月与范围排除，避免按净额相等判为逐单一致。
+4. 可运行 `python scripts/reconcile_inventory_balance.py --month YYYY-MM --district <区域编码> --org <组织> --book <账簿> --fiscal-period YYYY.MM --out <文件.json>`，取 IMC 期初、收入、发出、期末、库存成本表与总账空维度余额，并自动生成 5 页签工作簿、`核对报告.md` 与 `钉钉回复.txt`（可选 `--stamp YYYYMMDD`）。未结账的过账分录滚算值作为暂核证据，并对余额表查询结果。下钻先按物料、仓库／区域与进出方向对齐，再按类型、原因和货主查差异。追抵消时分别保留原单和对应抵消单，查同单跨货主、跨类型、跨月与范围排除，避免按净额相等判为逐单一致。
 
 ## 分组发生额与凭证
 
@@ -68,3 +68,11 @@ GROUP BY 1,2;
 ```
 
 7. 输出（独立成节）：工作簿与汇报单独成节/成页，不与生产日志核对混计；57、166 各一行汇总（单据数量、核算数量、数量差；单据发生额、核算发生额、金额差；差异键/物料数），差异明细按区域、物料（57 含仓库）列出。IMC 数字仅在本节结论内列示。只读核对，使用本地 `erp-mysql` 配置（见 [工作区与运行方式](workspace.md)），先核两边总量，再按键定位差异，不修改任何数据。
+
+   运行入口：
+
+   ```bash
+   python scripts/reconcile_inventory_detail.py --fetch --month YYYY-MM --out ./inventory-detail-YYYY-MM [--stamp YYYYMMDD]
+   ```
+
+   已有离线结果或汇总 JSON 时用 `python scripts/reconcile_inventory_detail.py --analysis <summary.json或取数JSON> --out <目录> [--month YYYY-MM] [--stamp YYYYMMDD]` 重放。脚本自动生成 5 页签工作簿 `YYYY年M月_产销核算_存货核算明细核对_<日期>.xlsx`、`核对报告.md`、`钉钉回复.txt`，并保留 `summary.json`、`diff_details.csv`、`zero_price_keys.json`。

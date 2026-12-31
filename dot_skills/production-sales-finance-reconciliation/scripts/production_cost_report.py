@@ -7,7 +7,8 @@ from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.styles import Font, Alignment, PatternFill
 
-from reporting import VERSION, NUMBER, decimal, jump, style_table, title_line
+from deliverables import date_stamp, month_label, write_narrative, write_reply
+from reporting import VERSION, NUMBER, Report, decimal, jump, style_table, title_line
 
 PRODUCT = {
     "production_unit_cost": "生产单价", "reduce_material_cost_unit": "还原材料",
@@ -61,7 +62,76 @@ def ranked(rows, field):
                                         -abs(value(r, "difference", field) or 0), r["material_code"]))
 
 
-def render(result, path):
+def report_for(result):
+    old, new = result["previous_month"], result["current_month"]
+    coverage = result.get("coverage", {})
+    scope = [f"对比 {old} 与 {new} 的生产成本单价、还原单价及直接下级领用。差额按本月减上月，上月为零或缺数时环比留空。"]
+    filters = "、".join(f"{k} {v}" for k, v in result.get("filters", {}).items() if v)
+    if filters:
+        scope.append(f"筛选：{filters}。")
+    for month in (old, new):
+        c = coverage.get(month, {})
+        scope.append(f"{month} 共 {c.get('root_rows', 0):,} 行，排除 {c.get('excluded_roots', 0):,} 行，"
+                     f"未还原 {c.get('unrestored_roots', 0):,} 行。")
+    report = Report(f"{old} → {new}  生产成本单价环比", "".join(scope))
+    tabs = [
+        ("成品单价环比", "finished_products", PRODUCT, False),
+        ("同厂同仓", "finished_by_warehouse", PRODUCT, False),
+        ("下级领用环比", "direct_materials", CHILD, True),
+    ]
+    for name, source, fields, child in tabs:
+        rows = result.get(source, [])
+        primary = next(iter(fields))
+        states = Counter(classify(r, primary, child) for r in rows)
+        up, down, flat = (states[s] for s in ("上涨", "下降", "持平"))
+        old_only = sum(v for k, v in states.items() if k.startswith("仅上月"))
+        new_only = sum(v for k, v in states.items() if k.startswith("仅本月"))
+        pending = sum(1 for r in rows if classify(r, primary, child) == "待核" or (
+            r.get("previous") is not None and r.get("current") is not None
+            and any(value(r, p, k) is None for k in fields for p in PERIODS[:2])))
+        comparable = up + down + flat
+        state = "无可比记录" if not rows else "待核" if pending else "一致" if comparable else "无可比记录"
+        note = (f"两期可比 {comparable} 组：上涨 {up}、下降 {down}、持平 {flat}；"
+                f"仅上月 {old_only}、仅本月 {new_only}；待核 {pending}。")
+        report.add(name, state, "本月 / 上月", note=note, detail="核对总览")
+    return report
+
+
+def write_outputs(result, path, stamp=None):
+    report = report_for(result)
+    old, new = result["previous_month"], result["current_month"]
+    effective = date_stamp(result.get("queried_at"), stamp)
+    filters = "、".join(f"{k} {v}" for k, v in result.get("filters", {}).items() if v)
+    meta = [("账期", f"{month_label(old)} → {month_label(new)}"),
+            ("筛选范围", filters or "全部成品、工厂、完工仓"),
+            ("报告日期", f"{effective[:4]}-{effective[4:6]}-{effective[6:]}")]
+    coverage = result.get("coverage", {})
+    coverage_lines = [
+        f"{month}：根行 {coverage.get(month, {}).get('root_rows', 0):,}，"
+        f"排除 {coverage.get(month, {}).get('excluded_roots', 0):,}，"
+        f"未还原 {coverage.get(month, {}).get('unrestored_roots', 0):,}。"
+        for month in (old, new)
+    ]
+    sections = [("范围与覆盖", coverage_lines)]
+    attention = [f"- {row[0]}（{row[1]}）：{row[6] or row[2]}" for row in report.ordered()
+                 if row[1] not in ("一致", "暂核一致", "无可比记录")]
+    if attention:
+        sections.append(("需关注项", attention))
+    notes = ["金额单位为元，单价为元；环比=(本月-上月)/上月，上月为零或缺数时留空。",
+             "涨跌仅反映两期差异，不代表核算错误；暂算、缺字段及范围变化请按明细复核。",
+             "本报告由技能内置脚本按核对结果自动生成。", "全程只读，未修改业务数据。"]
+    directory = Path(path).parent
+    write_narrative(report, directory / "核对报告.md", meta=meta, sections=sections, notes=notes)
+    states = Counter(classify(r, next(iter(PRODUCT)), False) for r in result.get("finished_products", []))
+    comparable = states["上涨"] + states["下降"] + states["持平"]
+    single = sum(v for k, v in states.items() if k.startswith("仅"))
+    extra = (f"成品生产单价两期可比 {comparable} 组（上涨 {states['上涨']}、下降 {states['下降']}、"
+             f"持平 {states['持平']}），仅单期 {single} 组。")
+    write_reply(report, directory / "钉钉回复.txt", new or old, "生产成本单价环比",
+                tab="核对总览", extra=extra)
+
+
+def render(result, path, *, stamp=None):
     old, new = result["previous_month"], result["current_month"]
     wb = Workbook()
     ws = wb.active
@@ -144,14 +214,19 @@ def render(result, path):
     title_line(ws, ws.max_row+2, "上表按成品、工厂仓组合、直接领用组合分别计数，不相加。单期记录只说明该组合在另一期没有可用行。", 10)
     title_line(ws, ws.max_row+1, "还原材料与直接领用属于不同口径。暂算、缺字段及仓库变动请按明细复核，涨跌本身不代表核算错误。", 10)
     path.parent.mkdir(parents=True, exist_ok=True)
-    wb.save(path)
+    from deliverables import save as save_book
+    save_book(wb, path, stamp)
+    write_outputs(result, path, stamp=stamp)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="用环比 JSON 离线生成工作簿")
     parser.add_argument("source", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--stamp", help="报告日期 YYYYMMDD，默认取今天")
     args = parser.parse_args()
+    if args.stamp and (len(args.stamp) != 8 or not args.stamp.isdigit()):
+        parser.error("--stamp 需为 YYYYMMDD")
     if args.out.suffix.lower() != ".xlsx" or args.source.resolve() == args.out.resolve():
         parser.error("请指定独立的 .xlsx 文件")
-    render(json.loads(args.source.read_text(encoding="utf-8")), args.out)
+    render(json.loads(args.source.read_text(encoding="utf-8")), args.out, stamp=args.stamp)

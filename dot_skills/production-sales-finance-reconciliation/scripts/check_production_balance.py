@@ -41,7 +41,7 @@ def cents(value):
     return None if value is None else value.quantize(Decimal('.01'), rounding=ROUND_HALF_UP)
 
 
-def compare(month, factories, districts, roots, stock, picks, rules, confirmed, out):
+def compare(month, factories, districts, roots, stock, picks, rules, confirmed, out, stamp=None):
     report = Report(month+' 生产成本核对', '核算组织 2，区域 '+','.join(map(str,districts))+
                     '，工厂 '+','.join(factories)+'。整组核对，金额单位为元。原差额和按分差额分别保留。')
     main = [r for r in roots if r['product_type']==1]
@@ -127,8 +127,47 @@ def compare(month, factories, districts, roots, stock, picks, rules, confirmed, 
                 note += '双方无可比记录。'
             report.add(code+' '+label+'成本',state,'存货 / 实际还原',x,y,diff,note,file)
     report.markdown(out/'核对摘要.md')
-    if 9 in rules:
-        export_rule9_excel(out, month, factories)
+    rule9_xlsx = export_rule9_excel(out, month, factories, stamp=stamp) if 9 in rules else None
+    from deliverables import date_stamp, merge_reports, month_label, write_deliverables
+    from cost_rules_output import rule9_report, render_rule9_report
+    from production_balance_output import render_rule10, render_rule11
+    executed = []
+    if 9 in rules and (out/'rule9.csv').exists():
+        executed.append(9)
+    if 10 in rules and (out/'规则10存货平衡.csv').exists():
+        executed.append(10)
+    if 11 in rules and (out/'规则11A领料对比.csv').exists() and (out/'规则11B完工对比.csv').exists():
+        executed.append(11)
+    if len(executed) == 1:
+        if executed[0] == 9:
+            render_rule9_report(out, month, factories)
+        elif executed[0] == 10:
+            render_rule10(out, out_dir=out, stamp=stamp)
+        else:
+            render_rule11(out, out_dir=out, stamp=stamp)
+    elif len(executed) > 1:
+        reports, files = [], []
+        if 9 in executed:
+            reports.append(rule9_report(out, month, factories))
+            files.append(Path(rule9_xlsx).name)
+        if 10 in executed:
+            result = render_rule10(out, out_dir=out, stamp=stamp, deliver=False)
+            reports.append(result['report_obj'])
+            files.append(Path(result['xlsx']).name)
+        if 11 in executed:
+            result = render_rule11(out, out_dir=out, stamp=stamp, deliver=False)
+            reports.append(result['report_obj'])
+            files.append(Path(result['xlsx']).name)
+        merged = merge_reports(f"{month_label(month)} 生产成本专项核对", report.scope, reports)
+        write_deliverables(out, month, '生产成本专项核对', merged,
+                           stamp=date_stamp(None, stamp), tab='各专项工作簿核对总览',
+                           meta=[('核算月份', month_label(month)),
+                                 ('范围', '规则 ' + '、'.join(str(code) for code in executed) + ' 联查'),
+                                 ('数据文件', '规则9/10/11 明细 CSV')],
+                           sections=[('结果文件', [f"- {name}" for name in files] +
+                                       ['- 各专项明细分别见对应工作簿的核对总览与明细页签。'])],
+                           notes=['本报告由技能内置脚本按规则9/10/11 结果 CSV 合并生成。',
+                                  '规则9既有工作簿与「规则9钉钉回复.txt」同时保留；全程只读，未修改业务数据。'])
     return report
 
 
@@ -140,7 +179,10 @@ def main():
     p.add_argument('--rule',choices=[10,11],type=int,action='append')
     p.add_argument('--confirmed',action='store_true',help='已验证范围一致、仓库归属及当期计价完成')
     p.add_argument('--output',type=Path,required=True)
+    p.add_argument('--stamp',help='输出文件名日期戳 YYYYMMDD，默认取数据查询日期')
     args=p.parse_args()
+    if args.stamp and (len(args.stamp)!=8 or not args.stamp.isdigit()):
+        p.error('--stamp 应为 YYYYMMDD')
     start=date.fromisoformat(args.month+'-01')
     rules=args.rule or [9,10,11]
     args.output.mkdir(parents=True,exist_ok=False)
@@ -153,7 +195,7 @@ def main():
             stock=[r for r in read(IMC,args.month) if r['district'] in args.district]
         except Exception:
             if 9 in rules:
-                compare(args.month,args.factory,args.district,roots,[],[],[9],False,args.output)
+                compare(args.month,args.factory,args.district,roots,[],[],[9],False,args.output,args.stamp)
             raise
         picks=[]
         if 11 in rules:
@@ -162,9 +204,9 @@ def main():
                 cur.execute(DIRECT+' AND p.factory_code IN ('+marks+')',(start,*args.factory))
                 picks=list(cur.fetchall())
             except Exception:
-                compare(args.month,args.factory,args.district,roots,stock,[],[r for r in rules if r!=11],args.confirmed,args.output)
+                compare(args.month,args.factory,args.district,roots,stock,[],[r for r in rules if r!=11],args.confirmed,args.output,args.stamp)
                 raise
-    compare(args.month,args.factory,args.district,roots,stock,picks,rules,args.confirmed,args.output)
+    compare(args.month,args.factory,args.district,roots,stock,picks,rules,args.confirmed,args.output,args.stamp)
 
 
 if __name__=='__main__':

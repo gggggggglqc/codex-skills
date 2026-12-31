@@ -1,5 +1,6 @@
 """Extract 804 fees and external outsourcing completion evidence."""
 import argparse
+from datetime import datetime, timedelta, timezone
 from contextlib import closing
 from pathlib import Path
 
@@ -97,6 +98,9 @@ def main():
         rows = extract(cursor, period, names)
     for name, records in rows.items():
         save_json(args.out, f"outsourcing_{name}", records)
+    (args.out / "extracted_at.txt").write_text(
+        datetime.now(timezone(timedelta(hours=8))).isoformat(), encoding="utf-8"
+    )
     from reporting import extraction_note
     extraction_note(args.out, "委外加工费" if args.fee_only else "委外采购", args.month,
                     "范围包括 "+"、".join(names)+"。同一来源可能回联其他月份。",

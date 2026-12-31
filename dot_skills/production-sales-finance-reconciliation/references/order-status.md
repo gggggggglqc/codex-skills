@@ -1,6 +1,6 @@
 # 月底订单状态核对
 
-用本包的 [query_supply_chain_status.py](../scripts/query_supply_chain_status.py) 查询 ERP 和 WMS。连接及依赖见[运行说明](workspace.md)。从技能包根目录执行，`--output` 指向一个新目录。
+用本包的 [query_supply_chain_status.py](../scripts/query_supply_chain_status.py) 查询 ERP 和 WMS。连接及依赖见[运行说明](workspace.md)。从技能包根目录执行，`--output` 指向一个新目录。运行后同时生成工作簿、`核对报告.md` 与 `钉钉回复.txt`，可用 `--stamp YYYYMMDD` 固定日期戳。
 
 ```bash
 python scripts/query_supply_chain_status.py --month 2026-11 --output ./results/orders-2026-11

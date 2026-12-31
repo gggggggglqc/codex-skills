@@ -86,6 +86,8 @@ class Rule9Workbook(unittest.TestCase):
             export_csv(out/'rule9.csv', [dict(factory='A', status='DIFF', diff=D('-0.000002'),
                                                diff_2dp=D('0.00'))])
             export_csv(out/'rule9_roots.csv', [dict(factory_code='A', source_id='1234567890123456789')])
+            stamped = export_rule9_excel(out, '2026-01', ['A','B'], stamp='20300405')
+            self.assertEqual(stamped.name, '2026年1月_产销核算_规则9实际还原平衡核对_20300405.xlsx')
             book = load_workbook(export_rule9_excel(out, '2026-01', ['A','B']))
             self.assertEqual(book.sheetnames, ['说明', '规则9汇总', '规则9根行明细'])
             self.assertIn('缺少根行的工厂：B', book['说明']['A4'].value)

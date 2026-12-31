@@ -30,6 +30,27 @@ class ProductionBalance(unittest.TestCase):
         self.assertEqual([rows[k][5] for k in ('9','10','11A','11B')],[0,0,2,2])
         self.assertEqual(rows['11A'][1],'有差异')
 
+
+    def test_combined_deliverables_and_stamp(self):
+        compare('2026-11',['F'],[1],[self.main],self.stock,
+                [dict(material_code='M',amount=6)],[9,10,11],True,self.path,'20261231')
+        names = {p.name for p in self.path.iterdir()}
+        self.assertIn('2026年11月_产销核算_规则9实际还原平衡核对_20261231.xlsx', names)
+        self.assertIn('2026年11月_产销核算_存货成本平衡核对_20261231.xlsx', names)
+        self.assertIn('2026年11月_产销核算_两侧成本一致性核对_20261231.xlsx', names)
+        narrative = (self.path/'核对报告.md').read_text(encoding='utf-8')
+        self.assertIn('2026年11月 生产成本专项核对 核对报告', narrative)
+        self.assertIn('9 实际还原 F', narrative)
+        self.assertIn('10 存货投入产出', narrative)
+        self.assertIn('11A 领料成本', narrative)
+        self.assertIn('11B 完工成本', narrative)
+        self.assertIn('规则9/10/11 明细 CSV', narrative)
+        reply = (self.path/'钉钉回复.txt').read_text(encoding='utf-8')
+        lines = reply.strip().splitlines()
+        self.assertTrue(3 <= len(lines) <= 8)
+        self.assertIn('2026年11月 生产成本专项核对', reply)
+        self.assertEqual(lines[-1], '—— 小钉自动核对')
+
     def test_single_sided_and_missing(self):
         self.stock.pop()
         rows=self.check()

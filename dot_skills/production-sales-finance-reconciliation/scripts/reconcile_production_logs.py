@@ -9,8 +9,11 @@ from pathlib import Path
 
 from openpyxl import Workbook
 
+from deliverables import date_stamp, write_narrative, write_reply
 from reconciliation_db import connect
 from reporting import Report, NUMBER, decimal, status, style_table
+
+STAMP = None
 
 
 def dump(name, value):
@@ -102,7 +105,18 @@ def report_results(rows):
         report.add(item,"未执行",note=step)
     report.excel(wb.active)
     report.markdown(OUT/"核对摘要.md")
-    wb.save(OUT/"生产日志核对.xlsx")
+    stamp = date_stamp(None, STAMP)
+    from deliverables import save as save_book
+    save_book(wb, OUT/"生产日志核对.xlsx", stamp)
+    single_month = END == date(START.year + (START.month == 12), START.month % 12 + 1, 1)
+    month = START.strftime("%Y-%m") if single_month else period
+    meta = [("账期", period), ("核对范围", "P01 完工入库、P02 领料出库，按单号、仓库、物料逐组核对"),
+            ("报告日期", f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:]}")]
+    attention = [f"- {row[0]}（{row[1]}）：{row[6] or row[2]}" for row in report.ordered()
+                 if row[1] not in ("一致", "暂核一致", "无可比记录")]
+    sections = [("需关注项", attention)] if attention else None
+    write_narrative(report, OUT/"核对报告.md", meta=meta, sections=sections)
+    write_reply(report, OUT/"钉钉回复.txt", month, "生产日志", tab="核对总览")
     print(report.headline(), OUT/"生产日志核对.xlsx")
 
 
@@ -181,7 +195,11 @@ if __name__ == '__main__':
     period.add_argument('--start', type=date.fromisoformat, help='起始日（包含），与 --end 一起使用')
     parser.add_argument('--end', type=date.fromisoformat, help='结束日（不含）')
     parser.add_argument('--out', required=True, type=Path, help='提取及分析文件目录')
+    parser.add_argument('--stamp', help='报告日期 YYYYMMDD，默认取今天')
     args = parser.parse_args()
+    if args.stamp and (len(args.stamp) != 8 or not args.stamp.isdigit()):
+        parser.error('--stamp 需为 YYYYMMDD')
+    STAMP = args.stamp
     if args.month:
         if args.end:
             parser.error('--month 不能与 --end 一起使用')

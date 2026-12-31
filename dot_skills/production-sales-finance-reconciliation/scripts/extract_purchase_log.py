@@ -1,5 +1,6 @@
 """Extract CG01/CG02 dated cohorts and linked counterparts."""
 import argparse
+from datetime import datetime, timedelta, timezone
 from contextlib import ExitStack, closing
 from pathlib import Path
 
@@ -125,6 +126,9 @@ def main():
                 """, (*warehouses, *period))
         extract(cursor, wms_cursor, 601, warehouses, period, args.out, wms_month)
         extract(cursor, None, 602, warehouses, period, args.out, [])
+    (args.out / "extracted_at.txt").write_text(
+        datetime.now(timezone(timedelta(hours=8))).isoformat(), encoding="utf-8"
+    )
     from reporting import extraction_note
     extraction_note(args.out, "采购日志 601、602", args.month,
                     "仓库 "+"、".join(warehouses)+"。导出含回联的跨期记录。",

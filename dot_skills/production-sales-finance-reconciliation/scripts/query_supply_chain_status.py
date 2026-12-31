@@ -10,9 +10,10 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+from deliverables import date_stamp, month_label, write_narrative, write_reply
 from reconciliation_db import connect
+from reporting import Report, VERSION
 
-ROOT = Path(__file__).resolve().parents[1]
 TZ = dt.timezone(dt.timedelta(hours=8))
 WAREHOUSES = {'WH0468': '兴平佳赏物料仓', 'WH0469': '兴平佳二物料仓',
               'WH0470': '兴平佳三物料仓', 'WH0495': '兴平佳四物料仓'}
@@ -234,7 +235,7 @@ def example(item):
     return str(row.get("document_no") or row.get("goods_code") or "—")
 
 
-def export_excel(manifest, directory):
+def export_excel(manifest, directory, stamp=None):
     from openpyxl import Workbook
     from reporting import jump, style_table, title_line
     from openpyxl.styles import Font, PatternFill
@@ -308,7 +309,8 @@ def export_excel(manifest, directory):
         title_line(overview, row, overview.cell(row,1).value, 8, row==1)
     style_table(overview, [30,47,14,14,14,14,29,19],4,1,height=38)
     filename = 'ERP供应链单据状态核查_' + manifest['month'] + '.xlsx'
-    workbook.save(directory / filename)
+    from deliverables import save as save_book
+    save_book(workbook, directory / filename, date_stamp(manifest.get('started_at'), stamp))
     return filename
 
 
@@ -401,7 +403,98 @@ def transfer_document_count(manifest, directory):
     return len(documents)
 
 
-def report(manifest, directory):
+def report_tab(manifest):
+    if manifest.get('state') == 'SQL_ONLY':
+        return '只读SQL'
+    return '核对总览' if manifest.get('excel_file') else '核查汇总.md'
+
+
+def build_manifest_report(manifest):
+    tab = report_tab(manifest)
+    report = Report(f"{manifest.get('month', '')}  月底订单状态核对",
+                    "第 1–9 项按查询时点状态取数，第 10 项按发货月份导出时间供复核。"
+                    "状态空值、未知编码和库存数量缺失列为待核。调拨源仓与目标仓按单号去重。")
+    queries = manifest.get('queries') or []
+    if not queries:
+        if manifest.get('state') == 'ERROR':
+            report.add('ERP供应链状态查询', '取数失败', note='取数或主数据校验失败，未取得可用结果，请检查只读连接。', detail=tab)
+        elif manifest.get('state') == 'SQL_ONLY':
+            report.add('ERP供应链状态查询', '未执行', note='仅生成只读 SQL，未连接数据库执行查询。', detail=tab)
+        else:
+            report.add('ERP供应链状态查询', '未执行', note='本次未执行查询，按说明补齐后重试。', detail=tab)
+        return report
+    for item in queries:
+        title = item.get('title') or item.get('key', '')
+        state = item.get('state')
+        if state == 'ERROR':
+            report.add(title, '取数失败', note='取数失败，核查该查询的取数与验证记录。', detail=tab)
+            continue
+        if state == 'EXPLAIN_ONLY':
+            report.add(title, '未执行', note='仅验证查询计划，未提取业务数据。', detail=tab)
+            continue
+        if state not in ('OK', 'NEEDS_REVIEW'):
+            report.add(title, '未执行', note='查询未返回可用结果。', detail=tab)
+            continue
+        key = item.get('key', '')
+        result = business_result(item)
+        rows = item.get('rows') or 0
+        scope_rows = item.get('scope_rows')
+        counts = f"（命中 {rows} 条，范围 {scope_rows if scope_rows is not None else '—'} 条）"
+        if key == '10_delivery':
+            report.add(title, '仅取数', note=result + counts, detail=tab)
+            continue
+        if key == '09_finished_stock':
+            negative = item.get('negative_stock_rows') or 0
+            null = item.get('null_stock_rows') or 0
+            if not scope_rows and not rows:
+                report.add(title, '无可比记录', note=result + counts, detail=tab)
+            elif negative:
+                report.add(title, '有差异', '负库存 / 0', negative, 0, negative, result + counts, tab)
+            elif null or state == 'NEEDS_REVIEW':
+                report.add(title, '待核', note=result + counts, detail=tab)
+            else:
+                report.add(title, '一致', note=result + counts, detail=tab)
+            continue
+        if state == 'NEEDS_REVIEW':
+            report.add(title, '待核', note=result + counts, detail=tab)
+        elif not scope_rows:
+            report.add(title, '无可比记录', note=result + counts, detail=tab)
+        elif rows:
+            report.add(title, '待核', note=result + counts, detail=tab)
+        else:
+            report.add(title, '一致', note=result + counts, detail=tab)
+    return report
+
+
+def deliverables_report(manifest, directory, stamp=None):
+    directory = Path(directory)
+    report = build_manifest_report(manifest)
+    tab = report_tab(manifest)
+    month = manifest.get('month') or ''
+    effective = date_stamp(manifest.get('started_at'), stamp)
+    meta = [("账期", month_label(month)),
+            ("取数范围", "第 1–9 项按运行查询时点状态，第 10 项按发货月份"),
+            ("运行时间", manifest.get('started_at', ''))]
+    if manifest.get('ended_at'):
+        meta.append(("完成时间", manifest['ended_at']))
+    meta.append(("报告日期", f"{effective[:4]}-{effective[4:6]}-{effective[6:]}"))
+    sections = []
+    if manifest.get('transfer_distinct_documents') is not None:
+        sections.append(("调拨去重", [f"调拨源仓与目标仓合计去重 {manifest['transfer_distinct_documents']} 单。"]))
+    attention = [f"- {row[0]}（{row[1]}）：{row[6] or row[2]}" for row in report.ordered()
+                 if row[1] not in ("一致", "暂核一致", "无可比记录")]
+    if attention:
+        sections.append(("需关注项", attention))
+    notes = ["查询验证 OK 表示查询成功且明细与分组计数一致；业务异常按各项状态和数量判定。",
+             "第 1–9 项为运行时数据库状态；第 10 项仅导出时间供复核。",
+             "本报告由技能内置脚本按核对结果自动生成。", "全程只读，未修改业务数据。"]
+    if manifest.get('state') == 'SQL_ONLY':
+        notes.insert(0, "本次仅生成只读 SQL，未连接数据库执行查询。")
+    write_narrative(report, directory / '核对报告.md', meta=meta, sections=sections or None, notes=notes)
+    write_reply(report, directory / '钉钉回复.txt', month, "月底订单状态", tab=tab)
+
+
+def report(manifest, directory, stamp=None):
     for item in manifest['queries']:
         item['business_result'] = business_result(item)
     write_json(directory / 'summary.json', manifest)
@@ -435,6 +528,7 @@ def report(manifest, directory):
               'ERP 与 WMS 各自取得只读快照，查询时间以汇总文件为准。',
               '', f"技能版本：{manifest['version']}"]
     (directory / '核查汇总.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    deliverables_report(manifest, directory, stamp=stamp)
 
 
 def main():
@@ -447,7 +541,10 @@ def main():
     modes.add_argument('--sql-only', action='store_true', help='仅生成SQL，不连接数据库')
     modes.add_argument('--explain', action='store_true', help='仅验证查询计划，不提取业务数据')
     parser.add_argument('--no-excel', action='store_true', help='跳过Excel，保留CSV和汇总')
+    parser.add_argument('--stamp', help='报告日期 YYYYMMDD，默认取运行时间')
     args = parser.parse_args()
+    if args.stamp and (len(args.stamp) != 8 or not args.stamp.isdigit()):
+        parser.error('--stamp 需为 YYYYMMDD')
     warehouses = dict.fromkeys(args.warehouse) if args.warehouse else WAREHOUSES
     factories = dict.fromkeys(args.factory) if args.factory else FACTORIES
     if any(not re.fullmatch(r'[A-Za-z0-9_-]+', code) for code in (*warehouses, *factories)):
@@ -457,11 +554,13 @@ def main():
     directory.mkdir(parents=True, exist_ok=False)
     export_sql(queries, directory)
     if args.sql_only:
+        manifest = {'month': args.month, 'started_at': dt.datetime.now(TZ).isoformat(),
+                    'state': 'SQL_ONLY', 'queries': [], 'profiles': {}, 'version': VERSION}
+        deliverables_report(manifest, directory, stamp=args.stamp)
         print('已生成只读SQL：' + str(directory))
         return 0
     manifest = {'month': args.month, 'started_at': dt.datetime.now(TZ).isoformat(),
-                'state': 'RUNNING', 'queries': [], 'profiles': {},
-                'version': (ROOT / 'VERSION').read_text(encoding='utf-8').splitlines()[0]}
+                'state': 'RUNNING', 'queries': [], 'profiles': {}, 'version': VERSION}
     connections = {}
     try:
         for profile in ('erp-mysql', 'wms-mysql'):
@@ -485,7 +584,7 @@ def main():
                 info = {'key': query.key, 'title': query.title, **safe_error(exc)}
             manifest['queries'].append(info)
             print(query.key + ': ' + info['state'] + ' rows=' + str(info.get('rows', '—')), flush=True)
-            report(manifest, directory)
+            report(manifest, directory, stamp=args.stamp)
         transfer_count = transfer_document_count(manifest, directory)
         if transfer_count is not None:
             manifest['transfer_distinct_documents'] = transfer_count
@@ -501,14 +600,14 @@ def main():
             finally:
                 connection.close()
         manifest['ended_at'] = dt.datetime.now(TZ).isoformat()
-        report(manifest, directory)
+        report(manifest, directory, stamp=args.stamp)
     if not args.explain and not args.no_excel:
         try:
-            manifest['excel_file'] = export_excel(manifest, directory)
+            manifest['excel_file'] = export_excel(manifest, directory, stamp=args.stamp)
         except Exception as exc:
             manifest['excel_error'] = safe_error(exc)
             manifest['state'] = 'ERROR'
-        report(manifest, directory)
+        report(manifest, directory, stamp=args.stamp)
     print('输出目录：' + str(directory))
     return 0 if manifest['state'] in ('OK', 'EXPLAIN_ONLY') else 1
 

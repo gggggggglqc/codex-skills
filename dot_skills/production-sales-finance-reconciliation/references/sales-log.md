@@ -7,8 +7,10 @@
 从技能包根目录运行，替换月份和输出路径。使用已配置的只读 `erp-mysql`，输出目录须为空。
 
 ```bash
-python scripts/reconcile_sales_log.py --month YYYY-MM --out ./sales-quantity
+python scripts/reconcile_sales_log.py --month YYYY-MM --out ./sales-quantity [--stamp YYYYMMDD]
 ```
+
+运行后自动生成 6 页签工作簿（`YYYY年M月_产销核算_销售日志核对_<日期>.xlsx`）、`核对报告.md` 与 `钉钉回复.txt`。
 
 | 规则 | FMS 工厂销售 | 原单及数量 | 归期与匹配 |
 | --- | --- | --- | --- |

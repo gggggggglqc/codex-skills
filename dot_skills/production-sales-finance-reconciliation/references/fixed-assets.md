@@ -24,4 +24,4 @@ python scripts/analyze_asset_complete.py --source ./run/asset-source.json --outp
 
 ## 结果
 
-优先引用 `original.owners`、`cumulative.owners`、`depreciation_compare` 和 `controls`。以卡片期初、期末、变动及财务借贷方向呈现差异，保留原始凭证状态。历史还原同时注明快照限度和范围缺失。
+分析结束自动生成 `YYYY年M月_产销核算_固资核对_<日期>.xlsx`（9 页签）、`核对报告.md`、`钉钉回复.txt` 及 `.摘要.md`；可用 `--stamp YYYYMMDD` 固定日期戳。优先引用 `original.owners`、`cumulative.owners`、`depreciation_compare` 和 `controls`。以卡片期初、期末、变动及财务借贷方向呈现差异，保留原始凭证状态。历史还原同时注明快照限度和范围缺失。

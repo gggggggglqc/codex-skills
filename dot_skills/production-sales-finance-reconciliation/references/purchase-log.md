@@ -28,6 +28,14 @@ python scripts/extract_purchase_log.py --month YYYY-MM --out ./purchase-receipts
 
 结果保留每条来源单、来源行、审核／到货／账务／业务日期、仓库和货主、供应商、物料及单位、数量、价格和各金额差额。汇总按方向、供应商及单位展现，混合单位先换算或分别列示。
 
+两份取数完成后，离线核对并生成可复现交付物（只读取数文件，不再连库）：
+
+```bash
+python scripts/reconcile_purchase_log.py --month YYYY-MM --extract-dir ./purchase-receipts --out ./purchase-YYYY-MM [--stamp YYYYMMDD]
+```
+
+`--extract-dir` 为 `extract_purchase_log.py` 输出目录；委外取数默认在该目录或其 `purchase_outsource` 子目录查找，也可用 `--outsourcing-extract-dir` 指定；`--warehouse` 可覆盖 `warehouse_scope` 仓库范围。输出 9 页签工作簿 `YYYY年M月_产销核算_采购日志核对_<日期>.xlsx`、`核对报告.md`、`钉钉回复.txt`，原始收退与委外明细保留在 `purchase_receipt_return/`、`purchase_outsource/`。未提供委外取数时 CG03/CG04/CG05 标为未执行。
+
 ## CG03、CG04 外部委外往来
 
 ```bash
@@ -47,3 +55,11 @@ python scripts/extract_outsourcing.py --month YYYY-MM --out ./purchase-outsourci
 4. 生产日志的[委外加工费核对](production-log.md#委外加工费核对)共用桥接和金额，807 比购方未税含运，810／811 按销方集采公司选择财务委托方。仅核生产加工费时加入 `--fee-only`，该命令跳过业务完工库存单。凭证另按实际策略金额字段核对。
 
 输出按 CG03／CG04 逐规则展现，明细保留完工单、财务 ID 和库存行、供应商、委托方、工厂／仓库、单位、两侧归期、计价证据、数量、金额和差异。按供应商及单位汇总数量，按供应商和币种汇总费用。
+
+仅核对加工费链路时，取数后离线运行：
+
+```bash
+python scripts/reconcile_outsourcing.py --month YYYY-MM --extract-dir ./purchase-outsourcing --out ./fee-YYYY-MM [--fee-only] [--stamp YYYYMMDD]
+```
+
+输出 7 页签工作簿 `YYYY年M月_产销核算_委外加工费核对_<日期>.xlsx`、`核对报告.md`、`钉钉回复.txt` 及原始取数副本；`--fee-only` 跳过 IOM 完工单比较。

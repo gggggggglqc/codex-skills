@@ -365,6 +365,7 @@ def main(argv=None):
     parser.add_argument('--previous-source', type=Path, help='可选同范围的前次提取文件，用于补充历史主档')
     parser.add_argument('--mold-subject', action='append', help='单列的模具原值科目，可重复指定，默认 1601.03')
     parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--stamp', help='可选 YYYYMMDD，覆盖交付文件日期戳')
     args = parser.parse_args(argv)
     source = json.loads(args.source.read_text(encoding='utf-8'))
     earlier = json.loads(args.previous_source.read_text(encoding='utf-8')) if args.previous_source else None
@@ -373,6 +374,8 @@ def main(argv=None):
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2, default=str) + '\n', encoding='utf-8')
     from check_summaries import asset_report
     asset_report(result, args.output)
+    from fixed_asset_output import render
+    render(args.output, out_dir=args.output.parent, stamp=args.stamp)
     print(json.dumps(dict(finance_basis=result['finance_basis'], issues=result['issues'],
                           original=result['original']['totals'], cumulative=result['cumulative']['totals']),
                      ensure_ascii=False, indent=2, default=str))

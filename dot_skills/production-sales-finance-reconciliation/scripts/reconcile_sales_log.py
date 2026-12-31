@@ -335,12 +335,17 @@ def main():
     parser = argparse.ArgumentParser(description="按月提取并双向核对工厂销售日志 S01–S05 数量")
     parser.add_argument("--month", required=True, help="核对月份 YYYY-MM")
     parser.add_argument("--out", type=Path, required=True, help="取数与核对输出目录")
+    parser.add_argument("--stamp", help="报告日期 YYYYMMDD，默认取数据时间戳")
     args = parser.parse_args()
+    if args.stamp and (len(args.stamp) != 8 or not args.stamp.isdigit()):
+        parser.error("--stamp 需为 YYYYMMDD")
     period = validate_month(parser, args.month)
     neighbors = (month_bounds(args.month, -1)[0], month_bounds(args.month, 1)[1])
     prepare_output(parser, args.out)
     extract(args.out, period, neighbors)
     reconcile(args.out, args.month)
+    from sales_log_output import render
+    render(args.out, stamp=args.stamp)
 
 
 if __name__ == "__main__":
