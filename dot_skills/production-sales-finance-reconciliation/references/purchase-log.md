@@ -7,8 +7,7 @@ CG01／CG02 核原材料收货与退货。CG03／CG04 核外部委外完工数�
 从技能包根目录运行，替换月份、仓库编码和路径，按当期约定把每个自营仓和物料仓各传一次。使用 ERP 和 WMS 只读连接，输出目录须为空。使用 `--skip-wms` 仅取 ERP 侧时，结果中的 WMS 财审标为待取证。
 
 ```bash
-python3 scripts/extract_purchase_log.py --month YYYY-MM --out ./purchase-receipts \
-  --warehouse WAREHOUSE_CODE_1 --warehouse WAREHOUSE_CODE_2
+python scripts/extract_purchase_log.py --month YYYY-MM --out ./purchase-receipts --warehouse WAREHOUSE_CODE_1 --warehouse WAREHOUSE_CODE_2
 ```
 
 此命令提取当前可见的仓库档案和工厂绑定 `warehouse_scope.json.gz`。主数据可能变化，执行时按目标期确认自营仓、物料仓、货主及外部供应商范围。以 `601_suppliers`、`602_suppliers` 的 `group_internal_supplier=0` 核外部供应商，无法回联、档案变更及两侧不同供应商的单据列为待核。绑定自营仓是否仅纳入耗材货主以当期同步规则为准。
@@ -32,7 +31,7 @@ python3 scripts/extract_purchase_log.py --month YYYY-MM --out ./purchase-receipt
 ## CG03、CG04 外部委外往来
 
 ```bash
-python3 scripts/extract_outsourcing.py --month YYYY-MM --out ./purchase-outsourcing
+python scripts/extract_outsourcing.py --month YYYY-MM --out ./purchase-outsourcing
 ```
 
 | 文件 | 取数范围 |

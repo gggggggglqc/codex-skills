@@ -5,9 +5,8 @@
 用本包的 [check_factory_rules.py](../scripts/check_factory_rules.py) 核对业务日期、成本月、工厂、关联单据或明细、物料和基本单位。连接及依赖按[运行说明](workspace.md)配置，使用 ERP 只读连接。以下命令从技能包根目录执行，`--output` 指向一个新目录。
 
 ```bash
-python3 scripts/check_factory_rules.py --month 2026-11 --output ./results/factory-2026-11
-python3 scripts/check_factory_rules.py --month 2026-12 --rule 2 --rule 3 \
-  --factory GC0114 --warehouse WH0468 --sql-only --output ./results/factory-2026-12-sql
+python scripts/check_factory_rules.py --month 2026-11 --output ./results/factory-2026-11
+python scripts/check_factory_rules.py --month 2026-12 --rule 2 --rule 3 --factory GC0114 --warehouse WH0468 --sql-only --output ./results/factory-2026-12-sql
 ```
 
 默认全选。可重复传入 `--rule`、`--factory`、`--warehouse` 和 `--material`。未指定编码时查询所属期间的全范围。每月成本结果对应完整的业务月，所以规则 2–6 按月执行。单跑规则 1 或 7 可用 `--start-date YYYY-MM-DD --end-date YYYY-MM-DD` 指定月内起止日，两端均包含。

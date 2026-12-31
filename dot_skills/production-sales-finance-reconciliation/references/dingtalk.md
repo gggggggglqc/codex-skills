@@ -47,20 +47,22 @@
 
 ## 发送和校验
 
+macOS 终端和 Windows PowerShell 都按[运行说明](workspace.md)替换 Python 前缀。Windows 使用原生 dws.exe，先通过 --help 确认本机支持下列命令。草稿用 PowerShell 的 `$body = Get-Content -LiteralPath $draft -Raw -Encoding UTF8` 或 macOS 的 `body="$(cat "$draft")"` 读取。校验文件放在系统临时目录的独立子目录。文件助手只对上传子进程清除代理，沿用小钉直连方式。仅在允许直连且获得本次发送授权时使用 --authorized。verify 完全离线，文件缺失、路径相同、读取失败均不能认定附件损坏。
+
 1. 由调用方领取任务，已领取或已完成的不重复处理。与小钉已有发送流程共用一次回传，由一个执行方负责。检查任务、账期、范围、版本、正文和本批文件一致。仅回传授权的成品，超过 20 MB 先精简或拆分并核实覆盖，不能静默丢行。
 2. 钉钉通道需要已登录且有相应权限的 dws 命令行。缺权限时保留草稿和工作簿，报告未发送，不影响本地核对。按当前 CLI 帮助确认参数。下列变量分别为机器人编码、原群 ID、已核正文、本次工作簿绝对路径、发送前时间和私有临时目录中的新文件路径。先发正文，检查目标群回执，成功后再发附件。无附件时省略文件步骤和附件文案。
 
-```bash
+```text
 dws chat +messages-send --as bot --robot-code "$robot" --groups "$cid" --text "$body" --yes --format json
-env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy NO_PROXY='*' dws chat message send-by-bot --robot-code "$robot" --conversation-id "$cid" --msg-type file --file-path "$book" --yes --format json
+python scripts/dingtalk_file.py send --robot "$robot" --group "$cid" --book "$book" --authorized
 ```
 
 3. 逐条核对回执。按原群、机器人、发送时间和消息编号定位本次消息，再核对文件名，取该条 resourceRefs 中的 fileId。仅当唯一匹配时下载，逐字节对比。需要时按时间翻页。
 
-```bash
+```text
 dws chat message list --conversation-id "$cid" --time "$start" --direction newer --format json
 dws drive download --node "$fileId" --output "$verify" --format json
-cmp "$book" "$verify"
+python scripts/dingtalk_file.py verify "$book" "$verify"
 ```
 
 4. 超时或回执不明先回读，不能确认时标记未验证，禁止盲目补发。确认文件内容损坏才单独重发附件一次并重新校验。仍异常时按上方异常模板说明。清理本次临时下载，分别记录正文和附件的发送、校验状态，再由调用方收尾。发送成功不代表收件人已读。

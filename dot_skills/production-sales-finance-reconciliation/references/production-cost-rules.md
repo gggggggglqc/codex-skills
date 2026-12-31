@@ -3,8 +3,8 @@
 按完整自然月在技能目录执行。指定“1–7”时保留原入口，不追加本专项。指定“1–9”或总核对时，两套脚本分别写入新的结果目录，不相互覆盖；一项受阻不能跳过其他项。
 
 ```bash
-python3 scripts/check_cost_rules.py --month 2026-11 --rule 9 --output results/2026-11-cost9
-python3 scripts/check_cost_rules.py --month YYYY-MM --rule 8 --water-flags 当期工厂物料.csv --water-source 已核实的来源数值 --output results/YYYY-MM-cost8
+python scripts/check_cost_rules.py --month 2026-11 --rule 9 --output results/2026-11-cost9
+python scripts/check_cost_rules.py --month YYYY-MM --rule 8 --water-flags 当期工厂物料.csv --water-source 已核实的来源数值 --output results/YYYY-MM-cost8
 ```
 
 省略 --rule 同时执行 8 和 9。只读 ERP，按各规则一致快照取数。先核实业务月份、版本实际生效月、仓库当期归属和计算状态。历史未生效账期不要套用新规则认定业务差异。规则8在新口径未上线、标识或来源编码未确认时仅作备查。规则9不依赖水口配置。

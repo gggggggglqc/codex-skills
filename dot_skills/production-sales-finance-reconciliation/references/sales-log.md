@@ -7,7 +7,7 @@
 从技能包根目录运行，替换月份和输出路径。使用已配置的只读 `erp-mysql`，输出目录须为空。
 
 ```bash
-python3 scripts/reconcile_sales_log.py --month YYYY-MM --out ./sales-quantity
+python scripts/reconcile_sales_log.py --month YYYY-MM --out ./sales-quantity
 ```
 
 | 规则 | FMS 工厂销售 | 原单及数量 | 归期与匹配 |
@@ -25,11 +25,10 @@ python3 scripts/reconcile_sales_log.py --month YYYY-MM --out ./sales-quantity
 
 ## 交易金额与库存成本
 
-以下命令提取业务源、IMC 和凭证所需明细。将 `IMC_DISTRICT`、`IMC_ORG` 设为当期可比范围的区域与核算组织编码。需要单独取交易源或凭证时，指定 `--section source` 或 `--section voucher`。S02 可用 `--imc-month` 补取涉及的其他原出库计价月，可重复指定。输出为可用 Python `gzip.open(..., "rt")` 和 `json.load` 读取的 JSON 数组。
+以下命令提取业务源、IMC 和凭证所需明细。将 `DISTRICT_CODE`、`ORG_CODE` 替换为当期可比范围的区域与核算组织编码。需要单独取交易源或凭证时，指定 `--section source` 或 `--section voucher`。S02 可用 `--imc-month` 补取涉及的其他原出库计价月，可重复指定。输出为可用 Python `gzip.open(..., "rt")` 和 `json.load` 读取的 JSON 数组。
 
 ```bash
-python3 scripts/extract_sales_amount.py --month YYYY-MM --out ./sales-amount \
-  --district "$IMC_DISTRICT" --accounting-organization "$IMC_ORG"
+python scripts/extract_sales_amount.py --month YYYY-MM --out ./sales-amount --district DISTRICT_CODE --accounting-organization ORG_CODE
 ```
 
 1. 以 `sales.json.gz` 的 FMS 来源行 `id` 为核对基准，复核源明细到 `record_id` 汇总，保留两侧独有和重复行。IOM 成本用 `cost_price_source_id` 查以下库存来源的 `source_id`，依次核对仓库、物料、原单状态、数量，采用相同数量基础与有效价格。443／444 的同一原出库可跨月，出库候选含当前表和具有对应主子表的可访问年度归档。排除已撤销的出库状态 20，检查当前表和归档是否重复保存同一物理行，以及其余候选是否有效。

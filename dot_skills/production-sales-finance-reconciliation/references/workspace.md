@@ -4,7 +4,7 @@
 
 ## 连接和运行环境
 
-1. 用 Python 3.10 及以上，在所用 Python 环境运行 `python -m pip install -r requirements.txt`。Windows 可将命令中的 `python` 换成 `py -3`。
+1. 先按[安装与自检](../README.md)准备 Python 3.10 及以上环境。所有专项示例中的 `python scripts/...` 在 macOS 用 `python3 run.py scripts/...`，Windows PowerShell 用 `py -3 run.py scripts/...`。已自行安装 requirements.txt 的环境可直接运行 `python -X utf8 scripts/...`。
 2. 正式取数需有对应 ERP/FMS 或 WMS 的只读账号及网络访问。按实际用到的系统，在自行选择的目录放置 `erp-mysql.env`、`wms-mysql.env`，将环境变量 `RECONCILIATION_PROFILE_DIR` 指向该目录。默认也识别用户目录下的 `.config/db-profiles`。每个文件按下列键填写实际值。
 
    ```dotenv

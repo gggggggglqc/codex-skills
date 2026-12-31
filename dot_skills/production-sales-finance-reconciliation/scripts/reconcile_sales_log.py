@@ -310,7 +310,7 @@ def reconcile(out, month):
                    "business_lines","fms_ids","business_ids")
     write(out, "differences", sorted(diffs, key=lambda r: (r["rule"], r["check"], r.get("doc",""), r.get("line",""))), diff_fields)
     (out / "results.json").write_text(json.dumps({"month": month, "checks": summary, "context": context},
-                                                default=str, indent=2, ensure_ascii=False) + "\n")
+                                                default=str, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def extract(out, period, neighbors):

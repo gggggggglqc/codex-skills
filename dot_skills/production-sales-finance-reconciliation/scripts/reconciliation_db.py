@@ -8,7 +8,7 @@ PROFILES = {"erp-mysql": "ERP_MYSQL", "wms-mysql": "WMS_MYSQL"}
 
 def load_profile(profile="erp-mysql"):
     prefix = PROFILES[profile]
-    directory = Path(os.environ.get("RECONCILIATION_PROFILE_DIR", Path.home() / ".config" / "db-profiles"))
+    directory = Path(os.environ.get("RECONCILIATION_PROFILE_DIR") or Path.home() / ".config" / "db-profiles").expanduser()
     file = directory / f"{profile}.env"
     values = {}
     if file.is_file():

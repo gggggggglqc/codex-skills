@@ -3,8 +3,8 @@
 用本包的 [query_supply_chain_status.py](../scripts/query_supply_chain_status.py) 查询 ERP 和 WMS。连接及依赖见[运行说明](workspace.md)。从技能包根目录执行，`--output` 指向一个新目录。
 
 ```bash
-python3 scripts/query_supply_chain_status.py --month 2026-11 --output ./results/orders-2026-11
-python3 scripts/query_supply_chain_status.py --month 2026-11 --sql-only --output ./results/orders-2026-11-sql
+python scripts/query_supply_chain_status.py --month 2026-11 --output ./results/orders-2026-11
+python scripts/query_supply_chain_status.py --month 2026-11 --sql-only --output ./results/orders-2026-11-sql
 ```
 
 `--explain` 记录查询计划。`--no-excel` 只保留 CSV、SQL 和汇总。每次运行根据 ERP 仓库及工厂档案核验范围。默认范围如下，需要调整时可重复传 `--warehouse 编码` 和 `--factory 编码`，分别覆盖该项的默认范围。

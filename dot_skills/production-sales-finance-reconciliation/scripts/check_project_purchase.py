@@ -153,7 +153,7 @@ def main():
     except pymysql.MySQLError as error:
         raise SystemExit(f"711 取数失败，MySQL 错误码 {error.args[0]}") from None
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps({"month": args.month, **result}, ensure_ascii=False, indent=2, default=str))
+    args.out.write_text(json.dumps({"month": args.month, **result}, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
 
 
 if __name__ == "__main__":
