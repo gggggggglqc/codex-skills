@@ -96,6 +96,72 @@ def export_csv(path, rows):
     write_csv(path, translated, list(headers.values()))
 
 
+def export_rule9_excel(out, month, factories=None):
+    """用同批 CSV 生成规则 9 工作簿，不再查库。"""
+    from openpyxl import Workbook
+    from reporting import NUMBER, style_table, title_line
+
+    book = Workbook()
+    cover = book.active
+    cover.title = '说明'
+    cover.sheet_view.showGridLines = False
+    counts = Counter()
+    seen = set()
+    labels = {'MATCH': '一致', 'REVIEW': '待核', 'DIFF': '有差异'}
+    for key, title, widths, amounts in (
+        ('rule9', '规则9汇总', [14] + [21]*8 + [22, 20, 14, 48], range(2, 12)),
+        ('rule9_roots', '规则9根行明细', [14, 16, 25, 25, 20, 12, 14, 14, 21, 18, 18, 18, 16, 18, 21, 14],
+         (9, 10, 11, 12, 15)),
+    ):
+        sheet = book.create_sheet(title)
+        summary = key == 'rule9'
+        with (out / (key + '.csv')).open(encoding='utf-8-sig', newline='') as src:
+            rows = csv.reader(src)
+            header = next(rows)
+            if header != list(HEADERS[key].values()):
+                raise ValueError(title + '表头不匹配')
+            sheet.append(header)
+            for row in rows:
+                for col in amounts:
+                    row[col-1] = Decimal(row[col-1]) if row[col-1] else None
+                if summary:
+                    seen.add(row[0])
+                    state = row[11]
+                    counts[state] += 1
+                    row[11] = labels[state]
+                    if state == 'DIFF' and row[10] == 0:
+                        counts['tail'] += 1
+                        row[12] = row[12] or '原值有尾差，按分为零'
+                else:
+                    for i in (12, 13):
+                        row[i] = int(row[i]) if row[i] else None
+                sheet.append(row)
+        formats = dict.fromkeys(amounts, NUMBER)
+        if summary:
+            formats[11] = '#,##0.00'
+        style_table(sheet, widths, formats=formats, status_col=12 if summary else None,
+                    height=34 if summary else 22)
+
+    scope = '所有工厂' if factories is None else '、'.join(sorted(set(factories)))
+    missing = sorted(set(factories or []) - seen)
+    result = (f"一致 {counts['MATCH']} 家，有差异 {counts['DIFF']} 家（其中按分为零 {counts['tail']} 家），"
+              f"待核 {counts['REVIEW']} 家。" if seen else '无可比记录。')
+    lines = [
+        f'{month}  产销核算  |  规则9 实际成本还原投入产出平衡',
+        f'技能版本：{VERSION}    金额单位：元',
+        f'成本月 {month}，范围为{scope}。来源为 erp_cost.produce_cost_detail。',
+        result + ('缺少根行的工厂：' + '、'.join(missing) if missing else ''),
+        '产出为主产品和副产品根行生产总成本之和。投入为主产品直接领料成本加本级人工费、制造费用和委外加工费。',
+        '差额为产出减投入，按原精度判定。按分差额仅用于展示。根行明细中产品类型 1 为主产品，2 为副产品。',
+    ]
+    for i, line in enumerate(lines, 1):
+        title_line(cover, i, line, 16, main=i == 1)
+        cover.row_dimensions[i].height = max(40, 20 * (1 + len(line)//55))
+    path = out / f"{month.replace('-', '年')}月_产销核算_规则9实际还原平衡核对_{date.today():%Y%m%d}.xlsx"
+    book.save(path)
+    return path
+
+
 def result(left, right, issues):
     diff = left-right if left is not None and right is not None else None
     cents = None if diff is None else diff.quantize(CENT, rounding=ROUND_HALF_UP)
@@ -286,6 +352,8 @@ def main():
             summary['rules'].append(dict(rule=rule,state='ERROR',error_type=type(e).__name__))
     report.markdown(args.output/'核对摘要.md')
     (args.output/'summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2),encoding='utf-8')
+    if any(item['rule'] == 9 and item['state'] != 'ERROR' for item in summary['rules']):
+        export_rule9_excel(args.output, args.month)
     print(json.dumps(summary,ensure_ascii=False))
     return int(failed)
 

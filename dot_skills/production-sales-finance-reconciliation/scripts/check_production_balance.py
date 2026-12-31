@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
-from check_cost_rules import ROOTS, balance, export_csv
+from check_cost_rules import ROOTS, balance, export_csv, export_rule9_excel
 from check_factory_rules import write_csv
 from reconciliation_db import connect
 from reporting import Report
@@ -127,6 +127,8 @@ def compare(month, factories, districts, roots, stock, picks, rules, confirmed, 
                 note += '双方无可比记录。'
             report.add(code+' '+label+'成本',state,'存货 / 实际还原',x,y,diff,note,file)
     report.markdown(out/'核对摘要.md')
+    if 9 in rules:
+        export_rule9_excel(out, month, factories)
     return report
 
 

@@ -73,3 +73,24 @@ class CostRules(unittest.TestCase):
                     self.assertEqual(len(set(header)), len(HEADERS[name]))
                     self.assertEqual(body, [['' if row.get(k) is None else str(row[k])
                                              for k in HEADERS[name]] for row in records])
+
+
+class Rule9Workbook(unittest.TestCase):
+    def test_export(self):
+        from tempfile import TemporaryDirectory
+        from openpyxl import load_workbook
+        from check_cost_rules import export_csv, export_rule9_excel
+
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            export_csv(out/'rule9.csv', [dict(factory='A', status='DIFF', diff=D('-0.000002'),
+                                               diff_2dp=D('0.00'))])
+            export_csv(out/'rule9_roots.csv', [dict(factory_code='A', source_id='1234567890123456789')])
+            book = load_workbook(export_rule9_excel(out, '2026-01', ['A','B']))
+            self.assertEqual(book.sheetnames, ['说明', '规则9汇总', '规则9根行明细'])
+            self.assertIn('缺少根行的工厂：B', book['说明']['A4'].value)
+            self.assertEqual(book.worksheets[1]['J2'].value, -0.000002)
+            self.assertIn('尾差', book.worksheets[1]['M2'].value)
+            self.assertEqual(book.worksheets[2]['C2'].value, '1234567890123456789')
+            self.assertIsNone(book.worksheets[2]['I2'].value)
+            book.close()
